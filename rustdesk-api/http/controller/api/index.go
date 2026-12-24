@@ -22,9 +22,12 @@ type Index struct {
 
 type hbCacheEntry struct {
 	rowId        uint
+	uuid         string
 	lastOnlineIp string
 	lastDbUpdate int64
 }
+
+const maxHbCacheEntries = 10000
 
 var (
 	hbCache   = make(map[string]hbCacheEntry)
@@ -72,16 +75,26 @@ func (i *Index) Heartbeat(c *gin.Context) {
 	hbCacheMu.RUnlock()
 
 	if found {
+		if cached.uuid != "" && info.Uuid != cached.uuid {
+			c.JSON(http.StatusOK, gin.H{})
+			return
+		}
 		if cached.lastOnlineIp != clientIp || now-cached.lastDbUpdate >= 180 {
 			upp := &model.Peer{RowId: cached.rowId, LastOnlineTime: now, LastOnlineIp: clientIp}
-			_ = service.AllService.PeerService.Update(upp)
-			hbCacheMu.Lock()
-			hbCache[info.Id] = hbCacheEntry{
-				rowId:        cached.rowId,
-				lastOnlineIp: clientIp,
-				lastDbUpdate: now,
+			if err := service.AllService.PeerService.Update(upp); err != nil {
+				hbCacheMu.Lock()
+				delete(hbCache, info.Id)
+				hbCacheMu.Unlock()
+			} else {
+				hbCacheMu.Lock()
+				hbCache[info.Id] = hbCacheEntry{
+					rowId:        cached.rowId,
+					uuid:         cached.uuid,
+					lastOnlineIp: clientIp,
+					lastDbUpdate: now,
+				}
+				hbCacheMu.Unlock()
 			}
-			hbCacheMu.Unlock()
 		}
 		c.JSON(http.StatusOK, gin.H{})
 		return
@@ -89,11 +102,19 @@ func (i *Index) Heartbeat(c *gin.Context) {
 
 	peer := service.AllService.FindById(info.Id)
 	if peer != nil && peer.RowId != 0 {
+		if peer.Uuid != "" && info.Uuid != peer.Uuid {
+			c.JSON(http.StatusOK, gin.H{})
+			return
+		}
 		upp := &model.Peer{RowId: peer.RowId, LastOnlineTime: now, LastOnlineIp: clientIp}
 		_ = service.AllService.PeerService.Update(upp)
 		hbCacheMu.Lock()
+		if len(hbCache) >= maxHbCacheEntries {
+			hbCache = make(map[string]hbCacheEntry)
+		}
 		hbCache[info.Id] = hbCacheEntry{
 			rowId:        peer.RowId,
+			uuid:         peer.Uuid,
 			lastOnlineIp: clientIp,
 			lastDbUpdate: now,
 		}

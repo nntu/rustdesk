@@ -145,6 +145,10 @@ impl FramedStream {
         self.2 = None;
     }
 
+    pub fn set_max_packet_length(&mut self, n: usize) {
+        self.0.codec_mut().set_max_packet_length(n);
+    }
+
     pub fn is_secured(&self) -> bool {
         self.2.is_some()
     }

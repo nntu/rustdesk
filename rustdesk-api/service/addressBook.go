@@ -56,9 +56,9 @@ func (s *AddressBookService) UpdateAddressBook(abs []*model.AddressBook, userId 
 	//Compare the data in peers and the database. If the data in peers does not exist in the database, add it. If it exists, update it. If the data in the database does not exist in the peers, delete it.
 	// start transaction
 	tx := DB.Begin()
-	//1. Get data from the database
+	//1. Get data from the database (personal address book only: collection_id = 0)
 	var dbABs []*model.AddressBook
-	tx.Where("user_id = ?", userId).Find(&dbABs)
+	tx.Where("user_id = ? AND collection_id = 0", userId).Find(&dbABs)
 	//2. Compare peers with data in the database
 	//2.1 Get the IDs in peers
 	aBIds := make(map[string]*model.AddressBook)

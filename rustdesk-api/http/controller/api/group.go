@@ -37,7 +37,7 @@ func (g *Group) Users(c *gin.Context) {
 	u := service.AllService.CurUser(c)
 	gr := service.AllService.GroupService.InfoById(u.GroupId)
 	userList := &model.UserList{}
-	if !*u.IsAdmin && gr.Type != model.GroupTypeShare {
+	if !service.AllService.IsAdmin(u) && gr.Type != model.GroupTypeShare {
 		//You can only get yourself
 		userList.Users = append(userList.Users, u)
 		userList.Total = 1
@@ -81,7 +81,7 @@ func (g *Group) Peers(c *gin.Context) {
 	}
 	gr := service.AllService.GroupService.InfoById(u.GroupId)
 	users := make([]*model.User, 0, 1)
-	if !*u.IsAdmin && gr.Type != model.GroupTypeShare {
+	if !service.AllService.IsAdmin(u) && gr.Type != model.GroupTypeShare {
 		//You can only get yourself
 		users = append(users, u)
 	} else {
@@ -144,7 +144,7 @@ func (g *Group) Device(c *gin.Context) {
 	allGroup := service.AllService.DeviceGroupList(1, 999, nil)
 
 	c.JSON(http.StatusOK, response.DataResponse{
-		Total: 0,
+		Total: uint(allGroup.Total),
 		Data:  allGroup.DeviceGroups,
 	})
 }

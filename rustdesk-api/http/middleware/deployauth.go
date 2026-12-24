@@ -18,27 +18,26 @@ func RustOrDeployAuth() gin.HandlerFunc {
 			return
 		}
 
-		if len(global.Jwt.Key) > 0 {
-			uid, _ := service.AllService.VerifyJWT(token)
-			if uid > 0 {
-				user := service.AllService.UserService.InfoById(uid)
-				if user.Id > 0 && service.AllService.CheckUserEnable(user) {
-					c.Set("curUser", user)
-					c.Set("token", token)
-					c.Set("authType", "user")
-					c.Next()
+		user, ut := service.AllService.InfoByAccessToken(token)
+		if user.Id > 0 {
+			if len(global.Jwt.Key) > 0 {
+				uid, _ := service.AllService.VerifyJWT(token)
+				if uid == 0 || uid != user.Id {
+					c.JSON(401, gin.H{"error": "Unauthorized"})
+					c.Abort()
 					return
 				}
 			}
-		}
-
-		user, ut := service.AllService.InfoByAccessToken(token)
-		if user.Id > 0 && service.AllService.CheckUserEnable(user) {
-			c.Set("curUser", user)
-			c.Set("token", token)
-			c.Set("authType", "user")
-			service.AllService.AutoRefreshAccessToken(ut)
-			c.Next()
+			if service.AllService.CheckUserEnable(user) {
+				c.Set("curUser", user)
+				c.Set("token", token)
+				c.Set("authType", "user")
+				service.AllService.AutoRefreshAccessToken(ut)
+				c.Next()
+				return
+			}
+			c.JSON(401, gin.H{"error": "Unauthorized"})
+			c.Abort()
 			return
 		}
 

@@ -64,9 +64,12 @@ func (l *Login) Login(c *gin.Context) {
 	}
 
 	if !service.AllService.CheckUserEnable(u) {
+		loginLimiter.RecordFailedAttempt(clientIp)
 		response.Error(c, response.TranslateMsg(c, "UserDisabled"))
 		return
 	}
+
+	loginLimiter.RemoveAttempts(clientIp)
 
 	//Determine whether it is webclient or app based on the referral
 	ref := c.GetHeader("referer")

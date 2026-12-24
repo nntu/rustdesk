@@ -57,7 +57,7 @@ func (i *WebClient) SharedPeer(c *gin.Context) {
 		response.Fail(c, 101, "invalid json format")
 		return
 	}
-	t := (*j)["share_token"].(string)
+	t, _ := (*j)["share_token"].(string)
 	if t == "" {
 		response.Fail(c, 101, "share_token is required")
 		return

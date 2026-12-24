@@ -1,38 +1,13 @@
-use async_trait::async_trait;
 use hbb_common::{log, ResultType};
 use sqlx::{
-    sqlite::SqliteConnectOptions, ConnectOptions, Connection, Error as SqlxError, SqliteConnection,
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteSynchronous},
+    ConnectOptions,
 };
-use std::{ops::DerefMut, str::FromStr};
-//use sqlx::postgres::PgPoolOptions;
-//use sqlx::mysql::MySqlPoolOptions;
-
-type Pool = deadpool::managed::Pool<DbPool>;
-
-pub struct DbPool {
-    url: String,
-}
-
-#[async_trait]
-impl deadpool::managed::Manager for DbPool {
-    type Type = SqliteConnection;
-    type Error = SqlxError;
-    async fn create(&self) -> Result<SqliteConnection, SqlxError> {
-        let mut opt = SqliteConnectOptions::from_str(&self.url).unwrap();
-        opt.log_statements(log::LevelFilter::Debug);
-        SqliteConnection::connect_with(&opt).await
-    }
-    async fn recycle(
-        &self,
-        obj: &mut SqliteConnection,
-    ) -> deadpool::managed::RecycleResult<SqlxError> {
-        Ok(obj.ping().await?)
-    }
-}
+use std::{str::FromStr, time::Duration};
 
 #[derive(Clone)]
 pub struct Database {
-    pool: Pool,
+    pool: SqlitePool,
 }
 
 #[derive(Default)]
@@ -51,18 +26,24 @@ impl Database {
         if !std::path::Path::new(url).exists() {
             std::fs::File::create(url).ok();
         }
-        let n: usize = std::env::var("MAX_DATABASE_CONNECTIONS")
+        let n: u32 = std::env::var("MAX_DATABASE_CONNECTIONS")
             .unwrap_or_else(|_| "1".to_owned())
             .parse()
-            .unwrap_or(1);
+            .unwrap_or(1)
+            .max(1);
         log::debug!("MAX_DATABASE_CONNECTIONS={}", n);
-        let pool = Pool::new(
-            DbPool {
-                url: url.to_owned(),
-            },
-            n,
-        );
-        let _ = pool.get().await?; // test
+
+        let opt = SqliteConnectOptions::from_str(url)?
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Normal)
+            .busy_timeout(Duration::from_secs(5))
+            .log_statements(log::LevelFilter::Debug);
+
+        let pool = SqlitePoolOptions::new()
+            .max_connections(n)
+            .connect_with(opt)
+            .await?;
         let db = Database { pool };
         db.create_tables().await?;
         Ok(db)
@@ -88,7 +69,7 @@ impl Database {
             create index if not exists index_peer_status on peer (status);
         "
         )
-        .execute(self.pool.get().await?.deref_mut())
+        .execute(&self.pool)
         .await?;
         Ok(())
     }
@@ -99,7 +80,7 @@ impl Database {
             "select guid, id, uuid, pk, user, status, info from peer where id = ?",
             id
         )
-        .fetch_optional(self.pool.get().await?.deref_mut())
+        .fetch_optional(&self.pool)
         .await?)
     }
 
@@ -119,7 +100,7 @@ impl Database {
             pk,
             info
         )
-        .execute(self.pool.get().await?.deref_mut())
+        .execute(&self.pool)
         .await?;
         Ok(guid)
     }
@@ -138,7 +119,7 @@ impl Database {
             info,
             guid
         )
-        .execute(self.pool.get().await?.deref_mut())
+        .execute(&self.pool)
         .await?;
         Ok(())
     }
@@ -146,36 +127,41 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
-    use hbb_common::tokio;
-    #[test]
-    fn test_insert() {
-        insert();
-    }
+    use super::*;
 
-    #[tokio::main(flavor = "multi_thread")]
-    async fn insert() {
-        let db = super::Database::new("test.sqlite3").await.unwrap();
-        let mut jobs = vec![];
-        for i in 0..10000 {
-            let cloned = db.clone();
-            let id = i.to_string();
-            let a = tokio::spawn(async move {
-                let empty_vec = Vec::new();
-                cloned
-                    .insert_peer(&id, &empty_vec, &empty_vec, "")
-                    .await
-                    .unwrap();
-            });
-            jobs.push(a);
-        }
-        for i in 0..10000 {
-            let cloned = db.clone();
-            let id = i.to_string();
-            let a = tokio::spawn(async move {
-                cloned.get_peer(&id).await.unwrap();
-            });
-            jobs.push(a);
-        }
-        hbb_common::futures::future::join_all(jobs).await;
+    #[test]
+    fn sqlite_pool_roundtrip_wal() {
+        let rt = hbb_common::tokio::runtime::Runtime::new().expect("tokio runtime");
+        rt.block_on(async {
+        let path = format!("/tmp/hbbs_db_test_{}.sqlite3", uuid::Uuid::new_v4());
+        let db = Database::new(&path).await.expect("open db");
+        let guid = db
+            .insert_peer("123456789", b"uuid-1", b"pk-1", r#"{"ip":"1.2.3.4"}"#)
+            .await
+            .expect("insert_peer");
+        let peer = db
+            .get_peer("123456789")
+            .await
+            .expect("get_peer")
+            .expect("peer exists");
+        assert_eq!(peer.guid, guid);
+        assert_eq!(peer.pk, b"pk-1");
+
+        db.update_pk(&guid, "123456789", b"pk-2", r#"{"ip":"5.6.7.8"}"#)
+            .await
+            .expect("update_pk");
+        let updated = db
+            .get_peer("123456789")
+            .await
+            .expect("get_peer after update")
+            .expect("peer exists");
+        assert_eq!(updated.pk, b"pk-2");
+        assert_eq!(updated.info, r#"{"ip":"5.6.7.8"}"#);
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{path}-wal"));
+        let _ = std::fs::remove_file(format!("{path}-shm"));
+        });
     }
 }

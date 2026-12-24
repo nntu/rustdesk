@@ -416,7 +416,9 @@ async fn make_pair(
         let ws_stream = tokio_tungstenite::accept_hdr_async(stream, callback).await?;
         make_pair_(ws_stream, addr, key, limiter).await;
     } else {
-        make_pair_(FramedStream::from(stream, addr), addr, key, limiter).await;
+        let mut framed = FramedStream::from(stream, addr);
+        framed.set_max_packet_length(1024 * 1024);
+        make_pair_(framed, addr, key, limiter).await;
     }
     Ok(())
 }
@@ -633,9 +635,7 @@ impl StreamTrait for tokio_tungstenite::WebSocketStream<TcpStream> {
     }
 
     async fn send_raw(&mut self, bytes: Bytes) -> ResultType<()> {
-        Ok(self
-            .send(tungstenite::Message::Binary(bytes.to_vec()))
-            .await?) // to-do: poor performance
+        Ok(self.send(tungstenite::Message::Binary(bytes)).await?)
     }
 
     fn is_ws(&self) -> bool {

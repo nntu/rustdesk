@@ -48,6 +48,10 @@ func (p *Peer) SysInfo(c *gin.Context) {
 			return
 		}
 	} else {
+		if pe.Uuid != "" && f.Uuid != "" && pe.Uuid != f.Uuid {
+			response.Error(c, response.TranslateMsg(c, "ParamsError")+"uuid mismatch")
+			return
+		}
 		if pe.UserId == 0 {
 			pe.UserId = service.AllService.FindLatestUserIdFromLoginLogByUuid(pe.Uuid, pe.Id)
 		}
@@ -174,13 +178,19 @@ func (p *Peer) Cli(c *gin.Context) {
 		return
 	}
 
-	isAdmin := currentUser.IsAdmin != nil && *currentUser.IsAdmin
+	authType, _ := c.Get("authType")
+	isDeployAuth := authType == "deploy"
+	isAdmin := !isDeployAuth && service.AllService.IsAdmin(currentUser)
 	if !isAdmin && pe.UserId != currentUser.Id {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Không có quyền quản lý thiết bị này"})
 		return
 	}
 
 	if form.UserName != "" {
+		if isDeployAuth && form.UserName != currentUser.Username {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Deploy token không có quyền đổi chủ sở hữu thiết bị"})
+			return
+		}
 		var targetUser model.User
 		err := global.DB.Where("username = ?", form.UserName).First(&targetUser).Error
 		if err != nil {

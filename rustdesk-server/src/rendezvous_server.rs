@@ -853,6 +853,7 @@ impl RendezvousServer {
             is_udp: socket.is_some(),
             upnp_port: phs.upnp_port,
             socket_addr_v6: phs.socket_addr_v6,
+            webrtc_sdp_answer: phs.webrtc_sdp_answer,
             ..Default::default()
         };
         if let Ok(t) = phs.nat_type.enum_value() {
@@ -1024,6 +1025,7 @@ impl RendezvousServer {
                     force_relay,
                     upnp_port: ph.upnp_port,
                     socket_addr_v6: ph.socket_addr_v6,
+                    webrtc_sdp_offer: ph.webrtc_sdp_offer,
                     ..Default::default()
                 });
             }
@@ -1107,7 +1109,7 @@ impl RendezvousServer {
             let mut writer = active.lock().await;
             match &mut *writer {
                 Sink::TcpStream(writer) => writer.send(Bytes::from(bytes)).await?,
-                Sink::Ws(writer) => writer.send(tungstenite::Message::Binary(bytes)).await?,
+                Sink::Ws(writer) => writer.send(tungstenite::Message::Binary(bytes.into())).await?,
             }
             Ok::<(), hbb_common::anyhow::Error>(())
         }).await;
@@ -1416,9 +1418,9 @@ impl RendezvousServer {
             });
             return;
         }
-        let stream = FramedStream::from(stream, addr);
+        let mut stream = FramedStream::from(stream, addr);
+        stream.set_max_packet_length(1024 * 1024);
         tokio::spawn(async move {
-            let mut stream = stream;
             if let Some(Ok(bytes)) = stream.next_timeout(30_000).await {
                 if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
                     match msg_in.union {
@@ -1505,7 +1507,9 @@ impl RendezvousServer {
                 }
             }
         } else {
-            let (writer, mut reader) = Framed::new(stream, BytesCodec::new()).split();
+            let mut codec = BytesCodec::new();
+            codec.set_max_packet_length(1024 * 1024);
+            let (writer, mut reader) = Framed::new(stream, codec).split();
             sink = Some(Arc::new(Mutex::new(Sink::TcpStream(writer))));
             let mut heartbeat_timer = interval(Duration::from_secs(15));
             heartbeat_timer.tick().await;

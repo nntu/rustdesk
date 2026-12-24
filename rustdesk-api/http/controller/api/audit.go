@@ -11,6 +11,7 @@ import (
 	"rustdesk-api/service"
 	"strconv"
 	"time"
+	"unicode/utf8"
 )
 
 type Audit struct {
@@ -182,7 +183,7 @@ func (a *Audit) UpdateAuditNote(c *gin.Context) {
 		return
 	}
 
-	if len(form.Note) > 500 {
+	if utf8.RuneCountInString(form.Note) > 500 {
 		response.Error(c, "Ghi chú quá dài (tối đa 500 ký tự)")
 		return
 	}
