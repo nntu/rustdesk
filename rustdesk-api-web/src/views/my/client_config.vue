@@ -52,6 +52,18 @@
             </el-button>
           </div>
         </el-form-item>
+
+        <el-form-item :label="T('ConfigString') || 'Chuỗi cấu hình nhanh'">
+          <el-input :value="appStore.setting.rustdeskConfig.config_string" type="textarea" :rows="2" readonly class="key-textarea"></el-input>
+          <div class="key-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <el-button type="primary" size="small" :disabled="!appStore.setting.rustdeskConfig.config_string" @click="copyText(appStore.setting.rustdeskConfig.config_string)">
+              {{ T('CopyConfigString') || 'Sao chép chuỗi cấu hình' }}
+            </el-button>
+            <el-button size="small" :disabled="!appStore.setting.rustdeskConfig.config_string" @click="copyText(`rustdesk --config &quot;${appStore.setting.rustdeskConfig.config_string}&quot;`)">
+              {{ T('CopyCliConfig') || 'Sao chép lệnh --config' }}
+            </el-button>
+          </div>
+        </el-form-item>
       </el-form>
     </el-card>
 

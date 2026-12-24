@@ -12,12 +12,12 @@ import { acceptHMRUpdate, defineStore } from 'pinia';
 
 const langs = {
   'zh-CN': { name: '中文', value: zhCn, sideBarWidth: '210px' },
-  en: { name: 'English', value: en, sideBarWidth: '230px' },
+  en: { name: 'English', value: en, sideBarWidth: '260px' },
   fr: { name: 'Français', value: fr, sideBarWidth: '280px' },
   ko: { name: '한국어', value: ko, sideBarWidth: '230px' },
   ru: { name: 'Русский', value: ru, sideBarWidth: '250px' },
   es: { name: 'Español', value: es, sideBarWidth: '280px' },
-  vi: { name: 'Tiếng Việt', value: vi, sideBarWidth: '250px' },
+  vi: { name: 'Tiếng Việt', value: vi, sideBarWidth: '260px' },
   'zh-TW': { name: '中文繁体', value: zhTw, sideBarWidth: '210px' },
 };
 const browserLang = navigator.language || 'zh-CN';

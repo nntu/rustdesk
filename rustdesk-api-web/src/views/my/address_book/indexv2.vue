@@ -65,13 +65,22 @@
           <!--        <el-table-column prop="updated_at" label="Update time" align="center"/>-->
           <el-table-column prop="alias" :label="T('Alias')" align="center" width="150"/>
           <el-table-column prop="hash" :label="T('Hash')" align="center" width="150" show-overflow-tooltip/>
-          <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="600" fixed="right">
+          <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="175" fixed="right">
             <template #default="{row}">
-              <el-button type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
-              <el-button v-if="appStore.setting.appConfig.web_client" type="success" @click="toWebClientLink(row)">Web Client</el-button>
-              <el-button v-if="appStore.setting.appConfig.web_client" type="primary" @click="toShowShare(row)">{{ T('ShareByWebClient') }}</el-button>
-              <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
-              <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+              <div style="display:inline-flex;align-items:center;gap:6px;">
+                <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+                <el-dropdown trigger="click">
+                  <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
+                      <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toShowShare(row)">{{ T('ShareByWebClient') }}</el-dropdown-item>
+                      <el-dropdown-item @click="toEdit(row)">{{ T('Edit') }}</el-dropdown-item>
+                      <el-dropdown-item divided style="color:var(--el-color-danger);" @click="del(row)">{{ T('Delete') }}</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
             </template>
           </el-table-column>
         </el-table>

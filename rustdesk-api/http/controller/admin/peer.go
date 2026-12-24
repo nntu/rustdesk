@@ -230,10 +230,14 @@ func (ct *Peer) SimpleData(c *gin.Context) {
 		response.Fail(c, 101, response.TranslateMsg(c, "ParamsError"))
 		return
 	}
+	u := service.AllService.CurUser(c)
 	res := service.AllService.PeerService.List(1, 99999, func(tx *gorm.DB) {
 		//Information that can be made public
 		tx.Select("id,version")
 		tx.Where("id in (?)", f.Ids)
+		if !service.AllService.IsAdmin(u) {
+			tx.Where("user_id = ? OR id IN (SELECT id FROM address_books WHERE user_id = ?)", u.Id, u.Id)
+		}
 	})
 	response.Success(c, res)
 }

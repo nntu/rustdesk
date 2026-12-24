@@ -35,14 +35,13 @@ func (g *Group) Users(c *gin.Context) {
 		return
 	}
 	u := service.AllService.CurUser(c)
-	gr := service.AllService.GroupService.InfoById(u.GroupId)
 	userList := &model.UserList{}
-	if !service.AllService.IsAdmin(u) && gr.Type != model.GroupTypeShare {
-		//You can only get yourself
+	if !service.AllService.IsAdmin(u) {
+		// Regular users can only see themselves
 		userList.Users = append(userList.Users, u)
 		userList.Total = 1
 	} else {
-		userList = service.AllService.ListByGroupId(u.GroupId, q.Page, q.PageSize)
+		userList = service.AllService.UserService.List(q.Page, q.PageSize, nil)
 	}
 
 	data := make([]*apiResp.UserPayload, 0, len(userList.Users))
@@ -79,27 +78,32 @@ func (g *Group) Peers(c *gin.Context) {
 		response.Error(c, err.Error())
 		return
 	}
-	gr := service.AllService.GroupService.InfoById(u.GroupId)
-	users := make([]*model.User, 0, 1)
-	if !service.AllService.IsAdmin(u) && gr.Type != model.GroupTypeShare {
-		//You can only get yourself
-		users = append(users, u)
+	isAdmin := service.AllService.IsAdmin(u)
+	var peerList *model.PeerList
+	namesById := make(map[uint]string)
+	if !isAdmin {
+		namesById[u.Id] = u.Username
+		peerList = service.AllService.PeerService.ListByUserIds([]uint{u.Id}, q.Page, q.PageSize)
 	} else {
-		users = service.AllService.ListIdAndNameByGroupId(u.GroupId)
+		peerList = service.AllService.PeerService.List(q.Page, q.PageSize, nil)
+		userIds := make([]uint, 0, len(peerList.Peers))
+		for _, peer := range peerList.Peers {
+			if peer.UserId > 0 {
+				userIds = append(userIds, peer.UserId)
+			}
+		}
+		if len(userIds) > 0 {
+			for _, user := range service.AllService.ListByIds(userIds) {
+				namesById[user.Id] = user.Username
+			}
+		}
 	}
 
-	namesById := make(map[uint]string, len(users))
-	userIds := make([]uint, 0, len(users))
-	for _, user := range users {
-		namesById[user.Id] = user.Username
-		userIds = append(userIds, user.Id)
-	}
 	dGroupNameById := make(map[uint]string)
 	allGroup := service.AllService.DeviceGroupList(1, 999, nil)
 	for _, group := range allGroup.DeviceGroups {
 		dGroupNameById[group.Id] = group.Name
 	}
-	peerList := service.AllService.PeerService.ListByUserIds(userIds, q.Page, q.PageSize)
 	data := make([]*apiResp.GroupPeerPayload, 0, len(peerList.Peers))
 	for _, peer := range peerList.Peers {
 		uname, ok := namesById[peer.UserId]

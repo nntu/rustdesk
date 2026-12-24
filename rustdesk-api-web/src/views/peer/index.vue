@@ -101,14 +101,23 @@
           <el-table-column v-if="c.name==='updated_at'" prop="updated_at" :label="T('UpdatedAt')" align="center" width="150"/>
         </template>
 
-        <el-table-column :label="T('Actions')" align="center" width="560" class-name="table-actions" fixed="right">
+        <el-table-column :label="T('Actions')" align="center" width="175" class-name="table-actions" fixed="right">
           <template #default="{row}">
-            <el-button type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
-            <el-button v-if="appStore.setting.appConfig.web_client" type="success" @click="toWebClientLink(row)">Web Client</el-button>
-            <el-button type="warning" @click="toSetPassword(row)">{{ T('SetPassword') || 'Đặt mật khẩu' }}</el-button>
-            <el-button type="primary" @click="toAddressBook(row)">{{ T('AddToAddressBook') }}</el-button>
-            <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
-            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+            <div style="display:inline-flex;align-items:center;gap:6px;">
+              <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+              <el-dropdown trigger="click">
+                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
+                    <el-dropdown-item @click="toSetPassword(row)">{{ T('SetPassword') || 'Đặt mật khẩu' }}</el-dropdown-item>
+                    <el-dropdown-item @click="toAddressBook(row)">{{ T('AddToAddressBook') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toEdit(row)">{{ T('Edit') }}</el-dropdown-item>
+                    <el-dropdown-item divided style="color:var(--el-color-danger);" @click="del(row)">{{ T('Delete') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>

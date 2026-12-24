@@ -66,7 +66,7 @@ export const asyncRoutes = [
       {
         path: '/my/ab_settings',
         name: 'MyAbSettings',
-        meta: { title: 'MyAbSettings', icon: 'Setting' },
+        meta: { title: 'MyAbSettings', icon: 'FolderOpened' },
         component: RouterView,
         children: [
           {
@@ -86,7 +86,7 @@ export const asyncRoutes = [
       {
         path: '/my/logs',
         name: 'MyLogs',
-        meta: { title: 'MyLogs', icon: 'List' },
+        meta: { title: 'MyLogs', icon: 'Document' },
         component: RouterView,
         children: [
           {
@@ -98,7 +98,7 @@ export const asyncRoutes = [
           {
             path: '/my/loginLog',
             name: 'MyLoginLog',
-            meta: { title: 'LoginLog', icon: 'List' },
+            meta: { title: 'LoginLog', icon: 'Clock' },
             component: () => import('@/views/my/login_log/index.vue'),
           },
         ],
@@ -115,7 +115,7 @@ export const asyncRoutes = [
       {
         path: '/user/devices_connections',
         name: 'DevicesConnections',
-        meta: { title: 'DevicesConnections', icon: 'Monitor' },
+        meta: { title: 'DevicesConnections', icon: 'Platform' },
         component: RouterView,
         children: [
           {
@@ -127,7 +127,7 @@ export const asyncRoutes = [
           {
             path: '/user/deviceGroup',
             name: 'DeviceGroup',
-            meta: { title: 'DeviceGroupManage', icon: 'ChatRound' },
+            meta: { title: 'DeviceGroupManage', icon: 'FolderOpened' },
             component: () => import('@/views/group/deviceGroupList.vue'),
           },
           {
@@ -209,25 +209,25 @@ export const asyncRoutes = [
           {
             path: '/user/group',
             name: 'UserGroup',
-            meta: { title: 'GroupManage', icon: 'ChatRound' },
+            meta: { title: 'GroupManage', icon: 'Grid' },
             component: () => import('@/views/group/index.vue'),
           },
           {
             path: '/user/loginLog',
             name: 'LoginLog',
-            meta: { title: 'LoginLog', icon: 'List' },
+            meta: { title: 'LoginLog', icon: 'Clock' },
             component: () => import('@/views/login/log.vue'),
           },
           {
             path: '/user/userToken',
             name: 'UserToken',
-            meta: { title: 'UserToken', icon: 'Ticket' },
+            meta: { title: 'UserToken', icon: 'Key' },
             component: () => import('@/views/user/token.vue'),
           },
           {
             path: '/user/oauth',
             name: 'Oauth',
-            meta: { title: 'OauthManage', icon: 'Link' },
+            meta: { title: 'OauthManage', icon: 'Connection' },
             component: () => import('@/views/oauth/index.vue'),
           },
         ],

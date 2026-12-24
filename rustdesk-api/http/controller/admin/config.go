@@ -7,6 +7,7 @@ import (
 	"rustdesk-api/http/response"
 	"rustdesk-api/model"
 	"rustdesk-api/service"
+	"rustdesk-api/utils"
 	"strings"
 )
 
@@ -24,11 +25,18 @@ type Config struct {
 // @Router /admin/config/server [get]
 // @Security token
 func (co *Config) ServerConfig(c *gin.Context) {
+	global.Config.Rustdesk.LoadKeyFile()
 	cf := &response.ServerConfigResponse{
 		IdServer:    global.Config.Rustdesk.IdServer,
 		Key:         global.Config.Rustdesk.Key,
 		RelayServer: global.Config.Rustdesk.RelayServer,
 		ApiServer:   global.Config.Rustdesk.ApiServer,
+		ConfigString: utils.EncodeRustDeskConfig(
+			global.Config.Rustdesk.IdServer,
+			global.Config.Rustdesk.RelayServer,
+			global.Config.Rustdesk.ApiServer,
+			global.Config.Rustdesk.Key,
+		),
 	}
 	response.Success(c, cf)
 }

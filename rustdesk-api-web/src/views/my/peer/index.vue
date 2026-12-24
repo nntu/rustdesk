@@ -24,12 +24,27 @@
           <el-button type="success" @click="toExport">{{ T('Export') }}</el-button>
           <!--          <el-button type="danger" @click="toBatchDelete">{{ T('BatchDelete') }}</el-button>-->
           <el-button type="primary" @click="toBatchAddToAB">{{ T('BatchAddToAB') }}</el-button>
+          <el-switch v-model="useVirtualTable" inline-prompt active-text="V2" inactive-text="Classic" style="margin-left: 12px;" />
 
         </el-form-item>
       </el-form>
     </el-card>
     <el-card class="list-body" shadow="hover">
-      <el-table :data="listRes.list" v-loading="listRes.loading" border size="small" @selection-change="handleSelectionChange">
+      <div v-if="useVirtualTable" style="height: 540px; width: 100%;" v-loading="listRes.loading">
+        <el-auto-resizer>
+          <template #default="{ height, width }">
+            <el-table-v2
+              :columns="v2Columns"
+              :data="listRes.list"
+              :width="width"
+              :height="height"
+              :row-height="50"
+              fixed
+            />
+          </template>
+        </el-auto-resizer>
+      </div>
+      <el-table v-else :data="listRes.list" v-loading="listRes.loading" border size="small" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center"/>
         <el-table-column prop="id" label="ID" align="center" width="150">
           <template #default="{row}">
@@ -59,14 +74,22 @@
         </el-table-column>
         <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" width="150"/>
         <el-table-column prop="updated_at" :label="T('UpdatedAt')" align="center" width="150"/>
-        <el-table-column :label="T('Actions')" align="center" width="600" class-name="table-actions" fixed="right">
+        <el-table-column :label="T('Actions')" align="center" width="175" class-name="table-actions" fixed="right">
           <template #default="{row}">
-            <el-button type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
-            <el-button v-if="appStore.setting.appConfig.web_client" type="success" @click="toWebClientLink(row)">Web Client</el-button>
-            <el-button type="warning" @click="viewRemotePassword(row)">{{ T('ViewRemotePassword') }}</el-button>
-            <el-button type="primary" @click="toAddressBook(row)">{{ T('AddToAddressBook') }}</el-button>
-            <el-button @click="toView(row)">{{ T('View') }}</el-button>
-            <!--            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>-->
+            <div style="display:inline-flex;align-items:center;gap:6px;">
+              <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+              <el-dropdown trigger="click">
+                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
+                    <el-dropdown-item @click="viewRemotePassword(row)">{{ T('ViewRemotePassword') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toAddressBook(row)">{{ T('AddToAddressBook') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toView(row)">{{ T('View') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -185,9 +208,9 @@
 </template>
 
 <script setup>
-  import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue'
+  import { computed, h, onActivated, onMounted, reactive, ref, watch } from 'vue'
   import { list } from '@/api/my/peer'
-  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { ElButton, ElCheckbox, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElMessage, ElMessageBox } from 'element-plus'
   import { toWebClientLink } from '@/utils/webclient'
   import { T } from '@/utils/i18n'
   import { timeAgo } from '@/utils/time'
@@ -200,6 +223,7 @@
   import { batchCreateFromPeers, list as abList } from '@/api/my/address_book'
   import { showRemotePasswordDialog } from '@/utils/remotePassword'
 
+  const useVirtualTable = ref(true)
   const appStore = useAppStore()
   const listRes = reactive({
     list: [], total: 0, loading: false,
@@ -400,6 +424,116 @@
     }
   }
 
+  const isRowSelected = (row) => multipleSelection.value.some((i) => i.row_id === row.row_id)
+  const toggleRowSelection = (row, checked) => {
+    if (checked) {
+      if (!isRowSelected(row)) {
+        multipleSelection.value = [...multipleSelection.value, row]
+      }
+    } else {
+      multipleSelection.value = multipleSelection.value.filter((i) => i.row_id !== row.row_id)
+    }
+  }
+  const allRowsSelected = computed(() => listRes.list.length > 0 && listRes.list.every((r) => isRowSelected(r)))
+  const someRowsSelected = computed(() => listRes.list.some((r) => isRowSelected(r)) && !allRowsSelected.value)
+  const toggleAllRows = (checked) => {
+    multipleSelection.value = checked ? [...listRes.list] : []
+  }
+
+  const v2Columns = computed(() => [
+    {
+      key: 'selection',
+      width: 48,
+      align: 'center',
+      headerCellRenderer: () =>
+        h(ElCheckbox, {
+          modelValue: allRowsSelected.value,
+          indeterminate: someRowsSelected.value,
+          'onUpdate:modelValue': toggleAllRows,
+        }),
+      cellRenderer: ({ rowData }) =>
+        h(ElCheckbox, {
+          modelValue: isRowSelected(rowData),
+          'onUpdate:modelValue': (val) => toggleRowSelection(rowData, val),
+        }),
+    },
+    {
+      key: 'id',
+      dataKey: 'id',
+      title: 'ID',
+      width: 155,
+      cellRenderer: ({ rowData }) =>
+        h('span', { style: 'display:inline-flex;align-items:center;gap:6px;' }, [
+          h('span', null, rowData.id),
+          h(
+            ElIcon,
+            { style: 'cursor:pointer;', onClick: (e) => handleClipboard(rowData.id, e) },
+            () => h(CopyDocument),
+          ),
+        ]),
+    },
+    { key: 'hostname', dataKey: 'hostname', title: T('Hostname'), width: 130 },
+    { key: 'username', dataKey: 'username', title: T('Username'), width: 120 },
+    {
+      key: 'last_online_time',
+      dataKey: 'last_online_time',
+      title: T('LastOnlineTime'),
+      width: 145,
+      cellRenderer: ({ rowData }) =>
+        h('div', { class: 'last_oline_time' }, [
+          h('span', null, rowData.last_online_time ? timeAgo(rowData.last_online_time * 1000) : '-'),
+          h('span', {
+            class: ['dot', timeDis(rowData.last_online_time) >= 60 ? 'red' : 'green'],
+          }),
+        ]),
+    },
+    { key: 'last_online_ip', dataKey: 'last_online_ip', title: T('LastOnlineIp'), width: 130 },
+    { key: 'os', dataKey: 'os', title: T('Os'), width: 120 },
+    { key: 'cpu', dataKey: 'cpu', title: 'CPU', width: 120 },
+    { key: 'memory', dataKey: 'memory', title: T('Memory'), width: 100 },
+    { key: 'version', dataKey: 'version', title: T('Version'), width: 85 },
+    { key: 'alias', dataKey: 'alias', title: T('Alias'), width: 100 },
+    {
+      key: 'deployed_at',
+      dataKey: 'deployed_at',
+      title: T('DeployedAt') || 'Ngay deploy',
+      width: 145,
+      cellRenderer: ({ rowData }) => h('span', null, rowData.deployed_at ? formatDeployedAt(rowData.deployed_at) : '-'),
+    },
+    {
+      key: 'actions',
+      title: T('Actions'),
+      width: 175,
+      fixed: 'right',
+      align: 'center',
+      cellRenderer: ({ rowData }) =>
+        h('div', { style: 'display:inline-flex;align-items:center;gap:6px;' }, [
+          h(
+            ElButton,
+            { size: 'small', type: 'success', onClick: () => connectByClient(rowData.id) },
+            () => T('Link'),
+          ),
+          h(
+            ElDropdown,
+            { trigger: 'click' },
+            {
+              default: () => h(ElButton, { size: 'small' }, () => `${T('More') || 'Thêm'} ▾`),
+              dropdown: () =>
+                h(ElDropdownMenu, null, () =>
+                  [
+                    appStore.setting.appConfig.web_client
+                      ? h(ElDropdownItem, { onClick: () => toWebClientLink(rowData) }, () => 'Web Client')
+                      : null,
+                    h(ElDropdownItem, { onClick: () => viewRemotePassword(rowData) }, () => T('ViewRemotePassword')),
+                    h(ElDropdownItem, { onClick: () => toAddressBook(rowData) }, () => T('AddToAddressBook')),
+                    h(ElDropdownItem, { onClick: () => toView(rowData) }, () => T('View')),
+                  ].filter(Boolean),
+                ),
+            },
+          ),
+        ]),
+    },
+  ])
 
 </script>
 

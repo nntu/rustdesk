@@ -3,6 +3,7 @@
           class="menus"
           :collapse="isCollapse"
           :default-active="activeIndex"
+          unique-opened
           router
   >
     <menu-item v-for="(route,index) in routes" :key="route.name" :route="route"></menu-item>

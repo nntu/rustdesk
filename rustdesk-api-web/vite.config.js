@@ -41,21 +41,27 @@ const conf = {
     rollupOptions: {
       output: {
         manualChunks (id) {
-          if (id.includes('node_modules')) {
-            const arr = id.toString().split('node_modules/')[1].split('/')
-            switch (arr[0]) {
+          const nmIdx = id.lastIndexOf('node_modules/')
+          if (nmIdx !== -1) {
+            const pkgPath = id.slice(nmIdx + 'node_modules/'.length)
+            const pkgName = pkgPath.split('/')[0]
+            switch (pkgName) {
               case '@popperjs':
               case '@vue':
+              case 'vue':
+              case 'vue-router':
+              case 'pinia':
+                return '_vue-core'
               case 'axios':
+              case 'protobufjs':
+              case 'marked':
+              case 'lodash-es':
               case 'element-plus':
               case '@element-plus':
-                return '_' + arr[0]
-              default :
+                return '_' + pkgName
+              default:
                 return '__vendor'
             }
-          }else if(id.includes('Gwen-admin/src')){
-            //Everything under src is packaged together, otherwise there will be many small files.
-            return 'gwen'
           }
         },
         chunkFileNames: 'static/chunk/[name]-[hash].js',
