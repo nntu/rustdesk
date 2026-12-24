@@ -9,6 +9,7 @@ import (
 	"rustdesk-api/service"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -67,9 +68,35 @@ func (ct *Peer) List(c *gin.Context) {
 	response.Success(c, res)
 }
 
+const maxSSEPerUser = 3
+
+var (
+	sseConnsMu sync.Mutex
+	sseConns   = make(map[uint]int)
+)
+
 // Events streams real-time hbbs online peer IDs via Server-Sent Events.
 func (ct *Peer) Events(c *gin.Context) {
 	u := service.AllService.CurUser(c)
+
+	sseConnsMu.Lock()
+	if sseConns[u.Id] >= maxSSEPerUser {
+		sseConnsMu.Unlock()
+		c.AbortWithStatusJSON(429, gin.H{"code": 429, "message": "Too many SSE connections"})
+		return
+	}
+	sseConns[u.Id]++
+	sseConnsMu.Unlock()
+
+	defer func() {
+		sseConnsMu.Lock()
+		sseConns[u.Id]--
+		if sseConns[u.Id] <= 0 {
+			delete(sseConns, u.Id)
+		}
+		sseConnsMu.Unlock()
+	}()
+
 	isAdmin := service.AllService.UserService.IsAdmin(u)
 
 	c.Writer.Header().Set("Content-Type", "text/event-stream")

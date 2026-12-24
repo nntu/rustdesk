@@ -12,8 +12,10 @@ type User struct {
 	IsAdmin     *bool      `json:"is_admin" gorm:"default:0;not null;"`
 	Status      StatusCode `json:"status" gorm:"default:1;not null;"`
 	Remark      string     `json:"remark" gorm:"default:'';not null;"`
-	TotpSecret  string     `json:"-" gorm:"default:'';not null;"`
-	TotpEnabled bool       `json:"totp_enabled" gorm:"default:false;not null;"`
+	TotpSecret        string     `json:"-" gorm:"default:'';not null;"`
+	TotpEnabled       bool       `json:"totp_enabled" gorm:"default:false;not null;"`
+	TotpLastStep      int64      `json:"-" gorm:"default:0;not null;"`
+	TotpRecoveryCodes string     `json:"-" gorm:"default:'';not null;"`
 	TimeModel
 }
 

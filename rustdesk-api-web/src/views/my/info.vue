@@ -45,9 +45,20 @@
               </div>
             </template>
             <div v-if="userStore.totp_enabled" style="display:flex; gap:8px">
-              <el-input v-model="totpCode" maxlength="6" placeholder="6-digit TOTP code" style="max-width:200px" />
+              <el-input v-model="totpCode" maxlength="12" placeholder="TOTP or recovery code" style="max-width:220px" />
               <el-button type="danger" @click="confirmTotpDisable">Disable 2FA</el-button>
             </div>
+            <el-alert
+              v-if="recoveryCodes.length > 0"
+              type="warning"
+              :closable="false"
+              title="Save these one-time recovery codes in a safe place:"
+            >
+              <div style="font-family: monospace; margin-top: 6px; white-space: pre-wrap">{{ recoveryCodes.join('\n') }}</div>
+              <el-button size="small" style="margin-top: 8px" @click="copyText(recoveryCodes.join('\n'))">
+                Copy Recovery Codes
+              </el-button>
+            </el-alert>
           </div>
         </el-form-item>
         <el-form-item label="OIDC">
@@ -187,18 +198,21 @@
 
   const totpCode = ref('')
   const totpSetupData = reactive({ secret: '', otpauth_uri: '' })
+  const recoveryCodes = ref([])
   const startTotpSetup = async () => {
     const res = await totpSetup().catch(_ => false)
     if (res?.data) {
       totpSetupData.secret = res.data.secret
       totpSetupData.otpauth_uri = res.data.otpauth_uri
       totpCode.value = ''
+      recoveryCodes.value = []
     }
   }
   const confirmTotpEnable = async () => {
     const res = await totpEnable({ code: totpCode.value }).catch(_ => false)
     if (res && !res.code) {
       ElMessage.success(T('OperationSuccess'))
+      recoveryCodes.value = res.data?.recovery_codes || []
       totpSetupData.secret = ''
       totpSetupData.otpauth_uri = ''
       totpCode.value = ''

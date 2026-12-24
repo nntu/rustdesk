@@ -92,7 +92,16 @@ func (ct *Login) Login(c *gin.Context) {
 			response.Fail(c, 111, "2FA code required")
 			return
 		}
-		if !utils.VerifyTotpCode(u.TotpSecret, f.TotpCode) {
+		secret, err := utils.DecryptTotpSecret(u.TotpSecret, global.Config.Jwt.Key)
+		if err != nil {
+			response.Fail(c, 101, "Failed to verify 2FA")
+			return
+		}
+		if step, ok := utils.VerifyTotpCodeStep(secret, f.TotpCode, u.TotpLastStep); ok {
+			global.DB.Model(u).Update("totp_last_step", step)
+		} else if updatedJSON, ok := utils.VerifyAndConsumeRecoveryCode(u.TotpRecoveryCodes, f.TotpCode); ok {
+			global.DB.Model(u).Update("totp_recovery_codes", updatedJSON)
+		} else {
 			loginLimiter.RecordFailedAttempt(clientIp)
 			response.Fail(c, 111, "Invalid 2FA code")
 			return

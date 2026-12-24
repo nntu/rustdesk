@@ -1,73 +1,52 @@
-# Kế hoạch Tách lõi & Viết lại từng lớp (`rustdesk-server` — Strangler Pattern)
+# Kế hoạch Tổng hợp: Tách lõi `rustdesk-server` & Củng cố `rustdesk-api`
 
-Mục tiêu: Tách `rustdesk-server` (`hbbs` / `hbbr`) khỏi các phụ thuộc client trong `libs/hbb_common` và các git fork cũ, tiến tới làm chủ hoàn toàn Data Plane & Control Plane mà vẫn giữ **tương thích 100% với RustDesk Client (1.x–1.5.5+)** trong suốt quá trình chuyển đổi.
-
----
-
-## 1. Hiện trạng & Vấn đề cần xử lý
-
-- **`rustdesk-server/libs/hbb_common/Cargo.toml`**: Kéo theo nhiều crate dành riêng cho client desktop (`tokio-socks` git fork, `dlopen`, `sysinfo`, `mac_address`, `machine-uid`, `winapi`, `osascript`, `rustls-platform-verifier`, `tokio-native-tls`, `proxy`, `keyboard`, `platform`, `stun`, ...).
-- **`rustdesk-server/Cargo.toml`**:
-  - Còn phụ thuộc git fork `async-speed-limit = { git = "https://github.com/open-trade/async-speed-limit" }`.
-  - Còn dùng `sodiumoxide = "0.2"` (C-binding đã ngừng bảo trì).
-- **Control Plane (`rustdesk-api` ↔ `hbbs`/`hbbr`)**:
-  - Đang giao tiếp qua TCP text command trên cổng loopback `21115`/`21117` (`online-peers`, `stats`, `usage`, ...).
-  - `hbbs` vẫn giữ SQLite riêng (`db_v2.sqlite3` trong `src/database.rs`) và `Arc<RwLock<HashMap<...>>>` trong `src/peer.rs`.
+Tài liệu này tổng hợp kế hoạch đã chốt sau khi rà soát phản biện kiến trúc cho toàn hệ thống (`rustdesk-server`, `rustdesk-api`, `rustdesk-api-web`).
 
 ---
 
-## 2. Lộ trình 4 pha (Strangler Pattern)
+## 1. Các quyết định kiến trúc đã chốt
 
-### Pha 1: Đóng băng hợp đồng giao tiếp & Lưới test tương thích
-**Mục tiêu:** Mọi thay đổi ở các pha sau đều được kiểm chứng tự động bằng test wire-protocol, không đổi hành vi với client thật.
-
-- Mở rộng `rendezvous_compat` thành bộ test chuẩn cho toàn bộ gói tin server xử lý:
-  - `RegisterPk`, `RegisterPeer`, `PunchHoleRequest` / `PunchHoleResponse`, `RelayRequest` / `Response`, `OnlineRequest` / `Response`, `WebRtcSdpOffer` / `Answer`, `KeyExchange`, và `BytesCodec` framing.
-- Khóa chuẩn giao tiếp điều khiển hiện tại giữa `rustdesk-api` và `hbbs`/`hbbr` (`127.0.0.1:21115`, `127.0.0.1:21117`).
-- **Tiêu chí hoàn thành:** `cargo test` wire-protocol pass 100%, client thật kết nối trực tiếp P2P và relay qua `hbbs`/`hbbr` ổn định.
-
----
-
-### Pha 2: Tách Wire Protocol Crate tối giản (`crates/rd-proto`)
-**Mục tiêu:** Cắt đứt sự phụ thuộc của `hbbs`/`hbbr` vào `libs/hbb_common`, loại bỏ toàn bộ crate client và git fork không cần thiết.
-
-- Tạo crate nội bộ `rustdesk-server/crates/rd-proto` chỉ chứa đúng 4 thành phần server cần:
-  1. `protos/`: `rendezvous.proto`, `message.proto` + `build.rs` dùng `protobuf-codegen`.
-  2. `codec.rs`: `BytesCodec` (var-length framing 1–4 byte + giới hạn `max_packet_length`).
-  3. `transport.rs`: `FramedStream` (TCP) và `FramedSocket` (UDP) thuần `tokio` / `tokio-util` (không kéo `proxy` hay `tokio-socks`).
-  4. `crypto.rs`: Wrapper ký/xác thực `SignedId` và đọc/tạo `id_ed25519` (giai đoạn đầu bọc `sodiumoxide` để giữ tương thích tuyệt đối).
-- Chuyển `rustdesk-server/Cargo.toml` sang dùng `rd-proto` thay cho `hbb_common`.
-- **Tiêu chí hoàn thành:** Binary `hbbs` và `hbbr` build sạch không còn `hbb_common`, `tokio-socks`, `dlopen`, `sysinfo`, `winapi`, `osascript`, `rustls-platform-verifier`.
+1. **Giữ `hbbs` và `hbbr` là 2 tiến trình/container riêng**
+   - Không gộp chung thành 1 binary để cô lập bán kính sự cố (*blast radius*): nếu `hbbr` (Relay, băng thông nặng) gặp sự cố hoặc quá tải, `hbbs` (Rendezvous) vẫn chạy độc lập để **bảo vệ luồng P2P Direct**.
+2. **Không viết lại toàn bộ `hbbs`/`hbbr` từ đầu**
+   - Chỉ tách lớp Wire Protocol (`crates/rd-proto`) để loại bỏ phụ thuộc client trong `libs/hbb_common` và giảm thời gian build, tránh rủi ro *protocol drift* với RustDesk Client 1.5.5+.
+   - Chỉ cân nhắc viết lại từng engine khi đo được nút thắt hiệu năng thực tế trên production.
+3. **Chưa đưa Redis vào `docker-compose.yml` ở mô hình 1 server**
+   - Giao tiếp hiện tại qua loopback `127.0.0.1` (`network_mode: "service:hbbs"`) đủ nhanh và gọn.
+   - Giữ kiến trúc mở (`go-redis/v9` đã có sẵn trong `rustdesk-api`) để chỉ bật Redis khi scale ngang nhiều node hoặc cần giữ state rate-limit qua mỗi lần restart.
 
 ---
 
-### Pha 3: Viết lại Data Plane theo từng service (`hbbr` trước, `hbbs` sau)
+## 2. Những hạng mục đã hoàn thành
 
-#### Bước 3A — Viết lại `hbbr` (Relay Engine)
-- `src/relay_server.rs` ít trạng thái nhất nên thay thế trước để giảm rủi ro.
-- Thay `async-speed-limit` (git fork) bằng rate-limiter thuần Tokio / token-bucket nội bộ.
-- Bổ sung:
-  - Đếm byte và thống kê lưu lượng chính xác theo từng session/IP.
-  - Timeout cho kết nối nhàn rỗi, đóng kết nối sạch khi bị thu hồi quyền.
-  - Hook kiểm tra quyền/quota từ Control Plane (`rustdesk-api`).
-
-#### Bước 3B — Viết lại `hbbs` (Rendezvous & Peer State Engine)
-Tách rõ 3 tầng:
-1. **Network Ingress (`udp` / `tcp` / `ws`)**: Lọc gói tin sai định dạng, rate-limit theo IP ngay ở biên trước khi chạm vào state.
-2. **Peer Registry (sharded `RwLock` / `DashMap`)**: Giảm lock contention khi nhiều peer heartbeat đồng thời; phát sự kiện `peer_online` / `peer_offline` sang `rustdesk-api`.
-3. **Persistence (`database.rs`)**: Gom batch/debounce ghi xuống SQLite WAL bất đồng bộ để tránh nghẽn luồng mạng khi cập nhật peer.
-
-- **Tiêu chí hoàn thành:** Chạy song song kiểm chứng trên `docker-compose.yml`, tất cả luồng P2P direct, NAT hole punching, WebSocket `/ws/id` & `/ws/relay`, và relay hoạt động ổn định với client 1.3.x–1.5.5+.
+- **`rustdesk-server` (1.1.16):**
+  - Đồng bộ crate, bật SQLite WAL + RAM pragmas, thêm lệnh loopback `online-peers` (`op`) trong `hbbs` trên cổng `21115`.
+  - Mở bind loopback `127.0.0.1:21114`, `21118`, `21119` trong `docker-compose.yml` cho Cloudflare Tunnel (`/`, `/ws/id`, `/ws/relay`).
+- **`rustdesk-api` & `rustdesk-api-web`:**
+  - Trạng thái thiết bị `hbbs_online` thời gian thực từ `hbbs` + **SSE** (`GET /admin/my/peer/events`, giới hạn tối đa 3 stream/user).
+  - Endpoint thống kê runtime `GET /admin/rustdesk/stats` (`hbbs` + `hbbr`).
+  - Bảo mật **2FA TOTP** cho Web Admin: mã hóa `totp_secret` bằng AES-256-GCM, chống replay theo `totp_last_step`, và 8 **Recovery Codes** dùng 1 lần (SHA-256).
 
 ---
 
-### Pha 4: Thuần hóa Crypto & Hợp nhất Control Plane
-- Thay `sodiumoxide 0.2` bằng crate thuần Rust (`ed25519-dalek`, `crypto_box` / `xsalsa20poly1305`) để bỏ hoàn toàn phụ thuộc C (`libsodium`) và tối ưu build static musl.
-- Nâng cấp kênh điều khiển `rustdesk-api` ↔ `hbbs`/`hbbr` từ TCP text command (`21115`/`21117`) sang **Unix Domain Socket + JSON/gRPC nội bộ**:
-  - Đẩy sự kiện `online`/`offline` tức thời sang SSE của `rustdesk-api` (không cần polling).
-  - Hỗ trợ lệnh chủ động từ Web Admin: `kick` session, chặn IP động, giới hạn băng thông, và thống kê tỷ lệ **P2P Direct vs Relay** theo thời gian thực.
+## 3. Lộ trình thực hiện tiếp theo (Strangler Pattern rút gọn)
 
----
+### Pha 1: Khóa lưới test tương thích giao thức
+- Mở rộng `rendezvous_compat` để bao phủ đầy đủ các gói tin server xử lý (`RegisterPk`, `RegisterPeer`, `PunchHole*`, `Relay*`, `Online*`, `WebRtcSdp*`, `KeyExchange`, `BytesCodec`).
+- **Mục tiêu:** Mọi thay đổi ở Pha 2 và Pha 3 đều phải pass 100% bộ test này.
 
-## 3. Điểm bắt đầu khuyến nghị
-1. Khởi tạo **Pha 1 + Pha 2**: tạo `rustdesk-server/crates/rd-proto`, mở rộng test `rendezvous_compat`, và chuyển `hbbr` sang dùng `rd-proto` trước để kiểm chứng.
+### Pha 2: Tách Wire Protocol Crate tối giản (`rustdesk-server/crates/rd-proto`)
+- Rút đúng 4 phần server cần khỏi `libs/hbb_common`:
+  1. `protos/` (`rendezvous.proto`, `message.proto` + `protobuf-codegen`).
+  2. `codec.rs` (`BytesCodec` + `max_packet_length`).
+  3. `transport.rs` (`FramedStream` TCP + `FramedSocket` UDP thuần `tokio`, bỏ `tokio-socks`, `proxy`).
+  4. `crypto.rs` (ký/verify `SignedId` và `id_ed25519`).
+- Chuyển `rustdesk-server/Cargo.toml` sang phụ thuộc `rd-proto`, loại bỏ hoàn toàn các crate desktop (`dlopen`, `sysinfo`, `mac_address`, `machine-uid`, `winapi`, `osascript`, `rustls-platform-verifier`).
+
+### Pha 3: Tối ưu độc lập (Chỉ làm theo số liệu đo thực tế)
+- **Thay git fork & C-binding cũ:**
+  - Thay `async-speed-limit` (git fork) trong `hbbr` bằng rate-limiter thuần Tokio.
+  - Thay `sodiumoxide 0.2` bằng pure-Rust (`ed25519-dalek` + `crypto_box`) để bỏ `libsodium`.
+- **Nâng cấp Control Plane `rustdesk-api` ↔ `hbbs`/`hbbr` (tùy chọn):**
+  - Chuyển từ TCP text command (`21115`/`21117`) sang Unix Domain Socket + JSON để hỗ trợ push event tức thời, lệnh `kick` peer, và đo tỷ lệ **P2P Direct vs Relay** trên Dashboard.
+  - Chỉ bật Redis nếu mở rộng lên nhiều node hoặc cần giữ `LoginLimiter` / `ip-blocker` qua các lần restart.

@@ -358,7 +358,12 @@ func (ct *User) TotpSetup(c *gin.Context) {
 		response.Fail(c, 101, err.Error())
 		return
 	}
-	if err := global.DB.Model(u).Update("totp_secret", secret).Error; err != nil {
+	encryptedSecret, err := utils.EncryptTotpSecret(secret, global.Config.Jwt.Key)
+	if err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	if err := global.DB.Model(u).Update("totp_secret", encryptedSecret).Error; err != nil {
 		response.Fail(c, 101, err.Error())
 		return
 	}
@@ -381,18 +386,35 @@ func (ct *User) TotpEnable(c *gin.Context) {
 		response.Fail(c, 101, "Run 2FA setup first")
 		return
 	}
-	if !utils.VerifyTotpCode(u.TotpSecret, f.Code) {
+	secret, err := utils.DecryptTotpSecret(u.TotpSecret, global.Config.Jwt.Key)
+	if err != nil {
+		response.Fail(c, 101, "Failed to read 2FA secret")
+		return
+	}
+	step, ok := utils.VerifyTotpCodeStep(secret, f.Code, -1)
+	if !ok {
 		response.Fail(c, 101, "Invalid 2FA code")
 		return
 	}
-	if err := global.DB.Model(u).Update("totp_enabled", true).Error; err != nil {
+	plainCodes, hashedJSON, err := utils.GenerateRecoveryCodes(8)
+	if err != nil {
 		response.Fail(c, 101, err.Error())
 		return
 	}
-	response.Success(c, nil)
+	if err := global.DB.Model(u).Updates(map[string]any{
+		"totp_enabled":        true,
+		"totp_last_step":      step,
+		"totp_recovery_codes": hashedJSON,
+	}).Error; err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	response.Success(c, gin.H{
+		"recovery_codes": plainCodes,
+	})
 }
 
-// TotpDisable verifies the current TOTP code and disables 2FA for the current user.
+// TotpDisable verifies the current TOTP code (or a recovery code) and disables 2FA.
 func (ct *User) TotpDisable(c *gin.Context) {
 	var f totpCodeForm
 	if err := c.ShouldBindJSON(&f); err != nil {
@@ -404,13 +426,22 @@ func (ct *User) TotpDisable(c *gin.Context) {
 		response.Fail(c, 101, "2FA is not enabled")
 		return
 	}
-	if !utils.VerifyTotpCode(u.TotpSecret, f.Code) {
+	secret, err := utils.DecryptTotpSecret(u.TotpSecret, global.Config.Jwt.Key)
+	if err != nil {
+		response.Fail(c, 101, "Failed to read 2FA secret")
+		return
+	}
+	_, totpOK := utils.VerifyTotpCodeStep(secret, f.Code, u.TotpLastStep)
+	_, recoveryOK := utils.VerifyAndConsumeRecoveryCode(u.TotpRecoveryCodes, f.Code)
+	if !totpOK && !recoveryOK {
 		response.Fail(c, 101, "Invalid 2FA code")
 		return
 	}
 	if err := global.DB.Model(u).Updates(map[string]any{
-		"totp_enabled": false,
-		"totp_secret":  "",
+		"totp_enabled":        false,
+		"totp_secret":         "",
+		"totp_last_step":      0,
+		"totp_recovery_codes": "",
 	}).Error; err != nil {
 		response.Fail(c, 101, err.Error())
 		return

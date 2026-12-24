@@ -26,7 +26,7 @@
           </el-input>
         </el-form-item>
         <el-form-item label="2FA (TOTP)" v-if="needTotp">
-          <el-input v-model="form.totp_code" maxlength="6" placeholder="6-digit code" @keyup.enter.native="login" class="login-input"></el-input>
+          <el-input v-model="form.totp_code" maxlength="12" placeholder="6-digit or recovery code" @keyup.enter.native="login" class="login-input"></el-input>
         </el-form-item>
         <el-form-item>
           <div class="login-actions">
