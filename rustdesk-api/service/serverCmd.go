@@ -2,9 +2,12 @@ package service
 
 import (
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"rustdesk-api/model"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -86,17 +89,69 @@ func (is *ServerCmdService) SendSocketCmd(ty string, port int, cmd string) (stri
 		Logger.Debugf("%s send cmd failed: %v", ty, err)
 		return "", err
 	}
-	time.Sleep(100 * time.Millisecond)
-	//read return
-	buf := make([]byte, 1024)
-	n, err := conn.Read(buf)
-	if err != nil && err.Error() != "EOF" {
-		Logger.Debugf("%s read response failed: %v", ty, err)
-		return "", err
+	_ = conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	var out []byte
+	buf := make([]byte, 4096)
+	for {
+		n, err := conn.Read(buf)
+		if n > 0 {
+			out = append(out, buf[:n]...)
+			// Shorten subsequent read deadline so open-kept sockets return promptly
+			_ = conn.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			if ne, ok := err.(net.Error); ok && ne.Timeout() && len(out) > 0 {
+				break
+			}
+			Logger.Debugf("%s read response failed: %v", ty, err)
+			return "", err
+		}
 	}
-	return string(buf[:n]), nil
+	return string(out), nil
 }
 
 func (is *ServerCmdService) Update(f *model.ServerCmd) error {
 	return DB.Model(f).Updates(f).Error
+}
+
+var (
+	onlinePeerMu      sync.Mutex
+	onlinePeerCache   map[string]bool
+	onlinePeerCacheAt time.Time
+)
+
+// OnlinePeerSet queries hbbs on its loopback command port for currently online peer IDs,
+// caching the result for 5 seconds and falling back to an empty set on error.
+func (is *ServerCmdService) OnlinePeerSet() map[string]bool {
+	onlinePeerMu.Lock()
+	if onlinePeerCache != nil && time.Since(onlinePeerCacheAt) < 5*time.Second {
+		cached := onlinePeerCache
+		onlinePeerMu.Unlock()
+		return cached
+	}
+	onlinePeerMu.Unlock()
+
+	port := 21115
+	if Config != nil && Config.Admin.IdServerPort > 1 {
+		port = Config.Admin.IdServerPort - 1
+	}
+	res, err := is.SendCmd(port, "online-peers", "")
+	set := make(map[string]bool)
+	if err == nil {
+		for _, line := range strings.Split(res, "\n") {
+			id := strings.TrimSpace(line)
+			if id != "" {
+				set[id] = true
+			}
+		}
+	}
+
+	onlinePeerMu.Lock()
+	onlinePeerCache = set
+	onlinePeerCacheAt = time.Now()
+	onlinePeerMu.Unlock()
+	return set
 }

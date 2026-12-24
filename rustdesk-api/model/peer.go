@@ -14,6 +14,7 @@ type Peer struct {
 	User           *User  `json:"user,omitempty"`
 	LastOnlineTime int64  `json:"last_online_time"  gorm:"default:0;not null;index"`
 	LastOnlineIp   string `json:"last_online_ip"  gorm:"default:'';not null;"`
+	HbbsOnline     bool   `json:"hbbs_online" gorm:"-"`
 	GroupId        uint   `json:"group_id"  gorm:"default:0;not null;index"`
 	Alias          string `json:"alias" gorm:"default:'';not null;index"`
 	Pk             string `json:"pk" gorm:"column:pk;default:'';not null;"`

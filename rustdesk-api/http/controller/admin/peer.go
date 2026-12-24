@@ -117,6 +117,12 @@ func (ct *Peer) List(c *gin.Context) {
 			tx.Where("alias like ?", "%"+query.Alias+"%")
 		}
 	})
+	if len(res.Peers) > 0 {
+		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
+		for _, p := range res.Peers {
+			p.HbbsOnline = onlineSet[p.Id]
+		}
+	}
 	response.Success(c, res)
 }
 
@@ -239,6 +245,12 @@ func (ct *Peer) SimpleData(c *gin.Context) {
 			tx.Where("user_id = ? OR id IN (SELECT id FROM address_books WHERE user_id = ?)", u.Id, u.Id)
 		}
 	})
+	if len(res.Peers) > 0 {
+		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
+		for _, p := range res.Peers {
+			p.HbbsOnline = onlineSet[p.Id]
+		}
+	}
 	response.Success(c, res)
 }
 

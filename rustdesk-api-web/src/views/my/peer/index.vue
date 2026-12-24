@@ -58,7 +58,7 @@
         <el-table-column prop="last_online_time" :label="T('LastOnlineTime')" align="center" min-width="120">
           <template #default="{row}">
             <div class="last_oline_time">
-              <span> {{ row.last_online_time ? timeAgo(row.last_online_time * 1000) : '-' }}</span> <span class="dot" :class="{red: timeDis(row.last_online_time) >= 60, green: timeDis(row.last_online_time)< 60}"></span>
+              <span> {{ row.last_online_time ? timeAgo(row.last_online_time * 1000) : '-' }}</span> <span class="dot" :class="{red: !row.hbbs_online && timeDis(row.last_online_time) >= 60, green: row.hbbs_online || timeDis(row.last_online_time) < 60}"></span>
             </div>
           </template>
         </el-table-column>
@@ -483,7 +483,7 @@
         h('div', { class: 'last_oline_time' }, [
           h('span', null, rowData.last_online_time ? timeAgo(rowData.last_online_time * 1000) : '-'),
           h('span', {
-            class: ['dot', timeDis(rowData.last_online_time) >= 60 ? 'red' : 'green'],
+            class: ['dot', (rowData.hbbs_online || timeDis(rowData.last_online_time) < 60) ? 'green' : 'red'],
           }),
         ]),
     },

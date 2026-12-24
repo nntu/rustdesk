@@ -1250,7 +1250,7 @@ impl RendezvousServer {
         match fds.next() {
             Some("h") => {
                 res = format!(
-                    "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+                    "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
                     "relay-servers(rs) <separated by ,>",
                     "reload-geo(rg)",
                     "ip-blocker(ib) [<ip>|<number>] [-]",
@@ -1258,8 +1258,15 @@ impl RendezvousServer {
                     "punch-requests(pr) [<number>] [-]",
                     "always-use-relay(aur)",
                     "test-geo(tg) <ip1> <ip2>",
-                    "must-login(ml) [Y|N]"
+                    "must-login(ml) [Y|N]",
+                    "online-peers(op)"
                 )
+            }
+            Some("online-peers" | "op") => {
+                res = self.pm.online_ids(REG_TIMEOUT as u128).await.join("\n");
+                if !res.is_empty() {
+                    res.push('\n');
+                }
             }
             Some("relay-servers" | "rs") => {
                 if let Some(rs) = fds.next() {

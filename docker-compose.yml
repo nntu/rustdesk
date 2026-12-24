@@ -26,13 +26,13 @@ services:
     volumes:
       - ./data/server:/root
     ports:
-      # - "127.0.0.1:21114:21114"  # API Port (served via Nginx/Cloudflare)
+      - "127.0.0.1:21114:21114"  # API Port (served via Nginx/Cloudflare)
       - "21115:21115"  # hbbs NAT test / extra port
       - "21116:21116"
       - "21116:21116/udp"
       - "21117:21117"  # hbbr relay port
-      # - "127.0.0.1:21118:21118"  # Websocket ID port (served via Nginx /ws/id)
-      # - "127.0.0.1:21119:21119"  # Websocket Relay port (served via Nginx /ws/relay)
+      - "127.0.0.1:21118:21118"  # Websocket ID port (served via Nginx /ws/id)
+      - "127.0.0.1:21119:21119"  # Websocket Relay port (served via Nginx /ws/relay)
     networks:
       - rustdesk-net
     restart: unless-stopped

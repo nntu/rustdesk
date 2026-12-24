@@ -55,5 +55,11 @@ func (ct *Peer) List(c *gin.Context) {
 			tx.Where("uuid in (?)", query.Uuids)
 		}
 	})
+	if len(res.Peers) > 0 {
+		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
+		for _, p := range res.Peers {
+			p.HbbsOnline = onlineSet[p.Id]
+		}
+	}
 	response.Success(c, res)
 }
