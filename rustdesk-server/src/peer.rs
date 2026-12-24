@@ -1,6 +1,6 @@
 use crate::common::*;
 use crate::database;
-use hbb_common::{
+use rd_proto::{
     bytes::Bytes,
     log,
     rendezvous_proto::*,
@@ -71,7 +71,7 @@ impl PeerMap {
             let mut db = "db_v2.sqlite3".to_owned();
             #[cfg(all(windows, not(debug_assertions)))]
             {
-                if let Some(path) = hbb_common::config::Config::icon_path().parent() {
+                if let Some(path) = rd_proto::config::Config::icon_path().parent() {
                     db = format!("{}\\{}", path.to_str().unwrap_or("."), db);
                 }
             }
@@ -184,5 +184,13 @@ impl PeerMap {
             }
         }
         ids
+    }
+
+    pub(crate) async fn remove_in_memory(&self, id: &str) -> bool {
+        self.map.write().await.remove(id).is_some()
+    }
+
+    pub(crate) async fn in_memory_count(&self) -> usize {
+        self.map.read().await.len()
     }
 }

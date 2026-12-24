@@ -89,3 +89,17 @@ export function connectSSE(path, onEvent) {
     if (controller) controller.abort()
   }
 }
+
+/**
+ * Subscribe to live hbbs peer online IDs and update list items in place.
+ */
+export function subscribePeerOnline(getList, onCount) {
+  return connectSSE('/admin/my/peer/events', (event, data) => {
+    if (event !== 'peers' || !Array.isArray(data?.online_ids)) return
+    const onlineSet = new Set(data.online_ids)
+    getList()?.forEach((item) => {
+      item.hbbs_online = onlineSet.has(item.id)
+    })
+    onCount?.(data.online_ids.length)
+  })
+}

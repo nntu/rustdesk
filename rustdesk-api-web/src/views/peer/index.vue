@@ -63,7 +63,24 @@
       </el-form>
     </el-card>
     <el-card class="list-body" shadow="hover">
-      <div style="text-align: right; margin-bottom: 10px">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px; gap:12px; flex-wrap:wrap;">
+        <div v-if="serverStats" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <el-tag type="success" size="small">Online (hbbs): {{ serverStats.hbbs?.online_peers ?? serverStats.online_peers ?? 0 }}</el-tag>
+          <el-tag v-if="serverStats.hbbs?.in_memory_peers !== undefined" type="info" size="small">In-memory: {{ serverStats.hbbs.in_memory_peers }}</el-tag>
+          <el-tag v-if="serverStats.hbbs?.punch_total !== undefined" type="primary" size="small">
+            Punch/Relay: {{ serverStats.hbbs.punch_total }} / {{ serverStats.hbbs.relay_total ?? 0 }}
+          </el-tag>
+          <el-popover trigger="click" :width="380">
+            <template #reference>
+              <el-tag type="warning" size="small" style="cursor:pointer;">Relay active: {{ serverStats.relay_active ?? 0 }} ▾</el-tag>
+            </template>
+            <div v-if="serverStats.relay_usage?.length" style="font-family:monospace; font-size:12px; max-height:220px; overflow:auto; white-space:pre-wrap;">{{ serverStats.relay_usage.join('\n') }}</div>
+            <div v-else style="font-size:12px; color:var(--el-text-color-secondary);">No active relay sessions</div>
+          </el-popover>
+          <el-tag size="small">Always relay: {{ serverStats.always_use_relay || 'N' }}</el-tag>
+          <el-button size="small" link type="primary" @click="loadServerStats">{{ T('Refresh') || 'Làm mới' }}</el-button>
+        </div>
+        <div v-else></div>
         <el-button :icon="Setting" @click="showColumnSetting"></el-button>
       </div>
 
@@ -113,6 +130,7 @@
                     <el-dropdown-item @click="toSetPassword(row)">{{ T('SetPassword') || 'Đặt mật khẩu' }}</el-dropdown-item>
                     <el-dropdown-item @click="toAddressBook(row)">{{ T('AddToAddressBook') }}</el-dropdown-item>
                     <el-dropdown-item @click="toEdit(row)">{{ T('Edit') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toKick(row)">Kick (hbbs)</el-dropdown-item>
                     <el-dropdown-item divided style="color:var(--el-color-danger);" @click="del(row)">{{ T('Delete') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -268,9 +286,10 @@
 
 <script setup>
   import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-  import { connectSSE } from '@/utils/sse'
+  import { subscribePeerOnline } from '@/utils/sse'
   import { useRouter } from 'vue-router'
-  import { batchRemove, create, list, remove, update, setPassword } from '@/api/peer'
+  import { batchRemove, create, kick, list, remove, update, setPassword } from '@/api/peer'
+  import { stats as fetchServerStats } from '@/api/rustdesk'
   import { list as groupList } from '@/api/device_group'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { toWebClientLink } from '@/utils/webclient'
@@ -648,14 +667,34 @@
   }
 
   let closePeerSSE = null
+  const serverStats = ref(null)
+  const loadServerStats = async () => {
+    const res = await fetchServerStats().catch(_ => false)
+    if (res?.data) {
+      serverStats.value = res.data
+    }
+  }
+  const toKick = async (row) => {
+    const res = await kick({ id: row.id }).catch(_ => false)
+    if (res && !res.code) {
+      row.hbbs_online = false
+      ElMessage.success(T('OperationSuccess'))
+      loadServerStats()
+    }
+  }
   onMounted(() => {
-    closePeerSSE = connectSSE('/admin/my/peer/events', (event, data) => {
-      if (event !== 'peers' || !Array.isArray(data?.online_ids)) return
-      const onlineSet = new Set(data.online_ids)
-      listRes.list.forEach((item) => {
-        item.hbbs_online = onlineSet.has(item.id)
-      })
-    })
+    loadServerStats()
+    closePeerSSE = subscribePeerOnline(
+      () => listRes.list,
+      (count) => {
+        if (serverStats.value) {
+          serverStats.value.online_peers = count
+          if (serverStats.value.hbbs) {
+            serverStats.value.hbbs.online_peers = count
+          }
+        }
+      },
+    )
   })
   onBeforeUnmount(() => {
     closePeerSSE?.()

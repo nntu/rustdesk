@@ -5,7 +5,7 @@
 # ==============================================================================
 FROM rust:1.97-alpine AS rust-builder
 
-RUN apk add --no-cache musl-dev gcc pkgconfig libsodium-dev cmake make g++ git sqlite
+RUN apk add --no-cache musl-dev gcc pkgconfig cmake make g++
 
 WORKDIR /usr/src/rustdesk-server
 COPY ./rustdesk-server .
@@ -42,7 +42,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM alpine:3.21
 WORKDIR /root
 
-RUN apk add --no-cache libsodium ca-certificates
+RUN apk add --no-cache ca-certificates
 
 COPY --from=rust-builder /usr/src/rustdesk-server/bin/hbbs /usr/bin/hbbs
 COPY --from=rust-builder /usr/src/rustdesk-server/bin/hbbr /usr/bin/hbbr

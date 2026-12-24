@@ -38,3 +38,9 @@ export function sendCmd(data) {
     data,
   });
 }
+
+export function stats() {
+  return request({
+    url: '/rustdesk/stats',
+  });
+}

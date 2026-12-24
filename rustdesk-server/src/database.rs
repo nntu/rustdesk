@@ -1,4 +1,4 @@
-use hbb_common::{tokio, ResultType};
+use rd_proto::{tokio, ResultType};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::sync::{Arc, Mutex};
 
@@ -61,7 +61,7 @@ impl Database {
         let conn = self.conn.clone();
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || -> ResultType<Option<Peer>> {
-            let guard = conn.lock().map_err(|e| hbb_common::anyhow::anyhow!("{e}"))?;
+            let guard = conn.lock().map_err(|e| rd_proto::anyhow::anyhow!("{e}"))?;
             let peer = guard
                 .query_row(
                     "select guid, id, uuid, pk, user, status, info from peer where id = ?1",
@@ -99,7 +99,7 @@ impl Database {
         let pk = pk.to_vec();
         let info = info.to_owned();
         tokio::task::spawn_blocking(move || -> ResultType<Vec<u8>> {
-            let guard = conn.lock().map_err(|e| hbb_common::anyhow::anyhow!("{e}"))?;
+            let guard = conn.lock().map_err(|e| rd_proto::anyhow::anyhow!("{e}"))?;
             guard.execute(
                 "insert into peer(guid, id, uuid, pk, info) values(?1, ?2, ?3, ?4, ?5)",
                 params![guid, id, uuid, pk, info],
@@ -122,7 +122,7 @@ impl Database {
         let pk = pk.to_vec();
         let info = info.to_owned();
         tokio::task::spawn_blocking(move || -> ResultType<()> {
-            let guard = conn.lock().map_err(|e| hbb_common::anyhow::anyhow!("{e}"))?;
+            let guard = conn.lock().map_err(|e| rd_proto::anyhow::anyhow!("{e}"))?;
             guard.execute(
                 "update peer set id=?1, pk=?2, info=?3 where guid=?4",
                 params![id, pk, info, guid],

@@ -155,3 +155,11 @@ func (is *ServerCmdService) OnlinePeerSet() map[string]bool {
 	onlinePeerMu.Unlock()
 	return set
 }
+
+// InvalidateOnlinePeerCache clears the cached online peer set (e.g., after kick).
+func (is *ServerCmdService) InvalidateOnlinePeerCache() {
+	onlinePeerMu.Lock()
+	onlinePeerCache = nil
+	onlinePeerCacheAt = time.Time{}
+	onlinePeerMu.Unlock()
+}

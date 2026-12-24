@@ -109,6 +109,10 @@
     }
     if (res.code === 111) {
       needTotp.value = true
+      if (captchaCode.value) {
+        form.captcha = ''
+        loadCaptcha()
+      }
     }
   }
 

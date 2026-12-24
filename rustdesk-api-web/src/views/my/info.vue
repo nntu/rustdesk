@@ -78,44 +78,10 @@
             </el-table-column>
           </el-table>
         </el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-card shadow="hover" class="config-card">
-      <template #header>
-        <div class="card-header">
-          <span>{{ T('RustDeskConfig') || 'Cấu hình RustDesk Client' }}</span>
-        </div>
-      </template>
-      <el-form class="config-form" label-width="150px" label-suffix="：">
-        <el-form-item label="ID Server">
-          <el-input :value="appStore.setting.rustdeskConfig.id_server" readonly class="copy-input">
-            <template #append>
-              <el-button @click="copyText(appStore.setting.rustdeskConfig.id_server)">Copy</el-button>
-            </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="Relay Server">
-          <el-input :value="appStore.setting.rustdeskConfig.relay_server" readonly class="copy-input">
-            <template #append>
-              <el-button @click="copyText(appStore.setting.rustdeskConfig.relay_server)">Copy</el-button>
-            </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="API Server">
-          <el-input :value="appStore.setting.rustdeskConfig.api_server" readonly class="copy-input">
-            <template #append>
-              <el-button @click="copyText(appStore.setting.rustdeskConfig.api_server)">Copy</el-button>
-            </template>
-          </el-input>
-        </el-form-item>
-        <el-form-item :label="T('PublicKey') || 'Khóa công khai (Key)'">
-          <el-input :value="appStore.setting.rustdeskConfig.key" type="textarea" :rows="3" readonly class="key-textarea"></el-input>
-          <div class="key-actions">
-            <el-button type="primary" size="small" @click="copyText(appStore.setting.rustdeskConfig.key)">
-              {{ T('CopyKey') || 'Sao chép Khóa công khai' }}
-            </el-button>
-          </div>
+        <el-form-item :label="T('ClientConfig') || 'Cấu hình Client'">
+          <el-button type="primary" plain @click="$router.push('/my/client_config')">
+            {{ T('ClientConfig') || 'Mở cấu hình Client' }}
+          </el-button>
         </el-form-item>
       </el-form>
     </el-card>

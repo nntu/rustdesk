@@ -159,6 +159,7 @@ func PeerBind(rg *gin.RouterGroup) {
 	{
 		cont := &admin.Peer{}
 		aR.GET("/list", cont.List)
+		aR.POST("/kick", cont.Kick)
 		aR.GET("/detail/:id", cont.Detail)
 		aR.POST("/create", cont.Create)
 		aR.POST("/update", cont.Update)

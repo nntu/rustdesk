@@ -59,12 +59,7 @@ func (ct *Peer) List(c *gin.Context) {
 			tx.Where("uuid in (?)", query.Uuids)
 		}
 	})
-	if len(res.Peers) > 0 {
-		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
-		for _, p := range res.Peers {
-			p.HbbsOnline = onlineSet[p.Id]
-		}
-	}
+	service.AllService.PeerService.EnrichOnlineStatus(res.Peers)
 	response.Success(c, res)
 }
 
@@ -104,6 +99,11 @@ func (ct *Peer) Events(c *gin.Context) {
 	c.Writer.Header().Set("Connection", "keep-alive")
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 
+	var cachedMyIDs []string
+	if !isAdmin {
+		cachedMyIDs = service.AllService.PeerService.IdsByUserId(u.Id)
+	}
+
 	collect := func() (string, []string) {
 		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
 		var ids []string
@@ -113,9 +113,8 @@ func (ct *Peer) Events(c *gin.Context) {
 				ids = append(ids, id)
 			}
 		} else {
-			myIDs := service.AllService.PeerService.IdsByUserId(u.Id)
-			ids = make([]string, 0, len(myIDs))
-			for _, id := range myIDs {
+			ids = make([]string, 0, len(cachedMyIDs))
+			for _, id := range cachedMyIDs {
 				if onlineSet[id] {
 					ids = append(ids, id)
 				}
@@ -151,6 +150,10 @@ func (ct *Peer) Events(c *gin.Context) {
 				writePeers(current)
 			}
 		case <-keepalive.C:
+			// Refresh owned peer IDs periodically instead of every 4s ticker
+			if !isAdmin {
+				cachedMyIDs = service.AllService.PeerService.IdsByUserId(u.Id)
+			}
 			_, _ = c.Writer.Write([]byte(": keepalive\n\n"))
 			c.Writer.Flush()
 		}

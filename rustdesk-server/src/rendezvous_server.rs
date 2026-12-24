@@ -2,7 +2,7 @@ use crate::common::*;
 use crate::peer::*;
 use crate::jwt;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use hbb_common::{
+use rd_proto::{
     allow_err, bail,
     bytes::{Bytes, BytesMut},
     bytes_codec::BytesCodec,
@@ -34,7 +34,7 @@ use hbb_common::{
     AddrMangle, ResultType,
 };
 use ipnetwork::Ipv4Network;
-use sodiumoxide::crypto::sign;
+use rd_proto::crypto::sign;
 use std::{
     collections::HashMap,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
@@ -67,6 +67,8 @@ type RelayServers = Vec<String>;
 const CHECK_RELAY_TIMEOUT: u64 = 3_000;
 static ALWAYS_USE_RELAY: AtomicBool = AtomicBool::new(false);
 static MUST_LOGIN: AtomicBool = AtomicBool::new(false);
+static PUNCH_TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static RELAY_TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 // Store punch hole requests
 use once_cell::sync::Lazy;
@@ -121,7 +123,7 @@ impl RendezvousServer {
         let mut socket = create_udp_listener(port, rmem).await?;
         let (tx, mut rx) = mpsc::unbounded_channel::<Data>();
         let software_url = get_arg("software-url");
-        let version = hbb_common::get_version_from_url(&software_url);
+        let version = rd_proto::get_version_from_url(&software_url);
         if !version.is_empty() {
             log::info!("software_url: {}, version: {}", software_url, version);
         }
@@ -493,6 +495,7 @@ impl RendezvousServer {
                         self.tcp_punch.lock().await.insert(try_into_v4(addr), active_sink.clone());
                     }
                     if let Some(peer) = self.pm.get_in_memory(&rf.id).await {
+                        RELAY_TOTAL.fetch_add(1, Ordering::Relaxed);
                         let mut msg_out = RendezvousMessage::new();
                         rf.socket_addr = AddrMangle::encode(addr).into();
                         msg_out.set_request_relay(rf);
@@ -844,6 +847,7 @@ impl RendezvousServer {
             });
             return Ok((msg_out, None));
         }
+        PUNCH_TOTAL.fetch_add(1, Ordering::Relaxed);
         if MUST_LOGIN.load(Ordering::SeqCst) {
             if ph.token.is_empty() {
                 let mut msg_out = RendezvousMessage::new();
@@ -1041,7 +1045,7 @@ impl RendezvousServer {
                 Sink::TcpStream(writer) => writer.send(Bytes::from(bytes)).await?,
                 Sink::Ws(writer) => writer.send(tungstenite::Message::Binary(bytes.into())).await?,
             }
-            Ok::<(), hbb_common::anyhow::Error>(())
+            Ok::<(), rd_proto::anyhow::Error>(())
         }).await;
         match result {
             Ok(Ok(())) => {}
@@ -1250,7 +1254,7 @@ impl RendezvousServer {
         match fds.next() {
             Some("h") => {
                 res = format!(
-                    "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+                    "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
                     "relay-servers(rs) <separated by ,>",
                     "reload-geo(rg)",
                     "ip-blocker(ib) [<ip>|<number>] [-]",
@@ -1259,7 +1263,9 @@ impl RendezvousServer {
                     "always-use-relay(aur)",
                     "test-geo(tg) <ip1> <ip2>",
                     "must-login(ml) [Y|N]",
-                    "online-peers(op)"
+                    "online-peers(op)",
+                    "kick(k) <id>",
+                    "stats-json(sj)"
                 )
             }
             Some("online-peers" | "op") => {
@@ -1267,6 +1273,28 @@ impl RendezvousServer {
                 if !res.is_empty() {
                     res.push('\n');
                 }
+            }
+            Some("kick" | "k") => {
+                if let Some(id) = fds.next() {
+                    let removed = self.pm.remove_in_memory(id.trim()).await;
+                    res = format!("{removed}\n");
+                }
+            }
+            Some("stats-json" | "sj") => {
+                let online = self.pm.online_ids(REG_TIMEOUT as u128).await.len();
+                let in_memory = self.pm.in_memory_count().await;
+                let punch_reqs = PUNCH_REQS.lock().await.len();
+                let aur = ALWAYS_USE_RELAY.load(Ordering::Relaxed);
+                res = serde_json::json!({
+                    "online_peers": online,
+                    "in_memory_peers": in_memory,
+                    "punch_requests": punch_reqs,
+                    "always_use_relay": aur,
+                    "punch_total": PUNCH_TOTAL.load(Ordering::Relaxed),
+                    "relay_total": RELAY_TOTAL.load(Ordering::Relaxed),
+                })
+                .to_string();
+                res.push('\n');
             }
             Some("relay-servers" | "rs") => {
                 if let Some(rs) = fds.next() {
@@ -1589,7 +1617,7 @@ impl RendezvousServer {
                 Some(peer) => {
                     let pk = peer.read().await.pk.clone();
                     sign::sign(
-                        &hbb_common::message_proto::IdPk {
+                        &rd_proto::message_proto::IdPk {
                             id,
                             pk,
                             ..Default::default()

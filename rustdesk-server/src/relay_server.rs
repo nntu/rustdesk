@@ -1,7 +1,6 @@
-use async_speed_limit::Limiter;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use async_trait::async_trait;
-use hbb_common::{
+use rd_proto::{
     allow_err, bail,
     bytes::{Bytes, BytesMut},
     futures_util::{sink::SinkExt, stream::StreamExt},
@@ -20,14 +19,80 @@ use hbb_common::{
     },
     ResultType,
 };
-use sodiumoxide::crypto::sign;
+use rd_proto::crypto::sign;
 use std::{
     collections::{HashMap, HashSet},
     io::prelude::*,
     io::Error,
-    net::SocketAddr,
-    sync::atomic::{AtomicUsize, Ordering},
+    net::{SocketAddr,},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex as StdMutex,
+    },
+    time::Instant,
 };
+
+#[derive(Clone)]
+struct Limiter(Arc<StdMutex<LimiterInner>>);
+
+struct LimiterInner {
+    speed_limit: f64,
+    tokens: f64,
+    last_refill: Instant,
+}
+
+impl Limiter {
+    fn new(speed_limit: f64) -> Self {
+        let cap = if speed_limit > 0.0 && speed_limit.is_finite() {
+            speed_limit
+        } else {
+            0.0
+        };
+        Self(Arc::new(StdMutex::new(LimiterInner {
+            speed_limit: cap,
+            tokens: cap,
+            last_refill: Instant::now(),
+        })))
+    }
+
+    fn set_speed_limit(&self, speed_limit: f64) {
+        if let Ok(mut inner) = self.0.lock() {
+            inner.speed_limit = if speed_limit > 0.0 && speed_limit.is_finite() {
+                speed_limit
+            } else {
+                0.0
+            };
+            inner.tokens = inner.tokens.min(inner.speed_limit);
+        }
+    }
+
+    async fn consume(&self, amount: usize) {
+        if amount == 0 {
+            return;
+        }
+        let wait = {
+            let Ok(mut inner) = self.0.lock() else {
+                return;
+            };
+            let limit = inner.speed_limit;
+            if limit <= 0.0 {
+                return;
+            }
+            let now = Instant::now();
+            let elapsed = now.saturating_duration_since(inner.last_refill).as_secs_f64();
+            inner.last_refill = now;
+            inner.tokens = (inner.tokens + elapsed * limit).min(limit) - amount as f64;
+            if inner.tokens < 0.0 {
+                Some(Duration::from_secs_f64(-inner.tokens / limit))
+            } else {
+                None
+            }
+        };
+        if let Some(dur) = wait {
+            tokio::time::sleep(dur).await;
+        }
+    }
+}
 
 type Usage = (usize, usize, usize, usize);
 
@@ -364,7 +429,7 @@ async fn handle_connection(
     key: &str,
     ws: bool,
 ) {
-    let ip = hbb_common::try_into_v4(addr).ip();
+    let ip = rd_proto::try_into_v4(addr).ip();
     if !ws && ip.is_loopback() {
         let limiter = limiter.clone();
         tokio::spawn(async move {
@@ -486,50 +551,50 @@ async fn relay(
     let mut timer = interval(Duration::from_secs(3));
     let mut last_recv_time = std::time::Instant::now();
     loop {
-        tokio::select! {
+        let packet_bits: Option<(usize, bool)> = tokio::select! {
             res = peer.recv() => {
                 if let Some(Ok(bytes)) = res {
-                    last_recv_time = std::time::Instant::now();
                     let nb = bytes.len() * 8;
-                    if blacked || downgrade {
-                        blacklist_limiter.consume(nb).await;
-                    } else {
-                        limiter.consume(nb).await;
-                    }
-                    total_limiter.consume(nb).await;
-                    total += nb;
-                    total_s += nb;
                     if !bytes.is_empty() {
                         stream.send_raw(bytes.into()).await?;
                     }
+                    Some((nb, true))
                 } else {
-                    break;
+                    None
                 }
             },
             res = stream.recv() => {
                 if let Some(Ok(bytes)) = res {
-                    last_recv_time = std::time::Instant::now();
                     let nb = bytes.len() * 8;
-                    if blacked || downgrade {
-                        blacklist_limiter.consume(nb).await;
-                    } else {
-                        limiter.consume(nb).await;
-                    }
-                    total_limiter.consume(nb).await;
-                    total += nb;
-                    total_s += nb;
                     if !bytes.is_empty() {
                         peer.send_raw(bytes.into()).await?;
                     }
+                    Some((nb, true))
                 } else {
-                    break;
+                    None
                 }
             },
             _ = timer.tick() => {
                 if last_recv_time.elapsed().as_secs() > 30 {
                     bail!("Timeout");
                 }
+                Some((0, false))
             }
+        };
+        match packet_bits {
+            None => break,
+            Some((nb, true)) => {
+                last_recv_time = std::time::Instant::now();
+                if blacked || downgrade {
+                    blacklist_limiter.consume(nb).await;
+                } else {
+                    limiter.consume(nb).await;
+                }
+                total_limiter.consume(nb).await;
+                total += nb;
+                total_s += nb;
+            }
+            Some((_, false)) => {}
         }
 
         let n = tm.elapsed().as_millis() as usize;

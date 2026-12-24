@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"github.com/gin-gonic/gin"
 	"rustdesk-api/global"
 	"rustdesk-api/http/request/admin"
@@ -145,7 +146,13 @@ func (r *Rustdesk) Stats(c *gin.Context) {
 
 	aur, _ := service.AllService.SendCmd(hbbsPort, "aur", "")
 	rs, _ := service.AllService.SendCmd(hbbsPort, "rs", "")
+	sjRaw, _ := service.AllService.SendCmd(hbbsPort, "stats-json", "")
 	usageRaw, _ := service.AllService.SendCmd(hbbrPort, "usage", "")
+
+	var hbbsStats map[string]any
+	if sjRaw != "" {
+		_ = json.Unmarshal([]byte(strings.TrimSpace(sjRaw)), &hbbsStats)
+	}
 
 	var relayUsage []string
 	for _, line := range strings.Split(strings.TrimSpace(usageRaw), "\n") {
@@ -158,6 +165,7 @@ func (r *Rustdesk) Stats(c *gin.Context) {
 		"online_peers":     len(onlineSet),
 		"always_use_relay": strings.TrimSpace(aur),
 		"relay_servers":    strings.TrimSpace(rs),
+		"hbbs":             hbbsStats,
 		"relay_active":     len(relayUsage),
 		"relay_usage":      relayUsage,
 	})

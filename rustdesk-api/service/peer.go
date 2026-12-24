@@ -152,3 +152,14 @@ func (ps *PeerService) IdsByUserId(userId uint) []string {
 	DB.Model(&model.Peer{}).Where("user_id = ?", userId).Pluck("id", &ids)
 	return ids
 }
+
+// EnrichOnlineStatus populates HbbsOnline on each peer using hbbs's cached online set.
+func (ps *PeerService) EnrichOnlineStatus(peers []*model.Peer) {
+	if len(peers) == 0 {
+		return
+	}
+	onlineSet := AllService.ServerCmdService.OnlinePeerSet()
+	for _, p := range peers {
+		p.HbbsOnline = onlineSet[p.Id]
+	}
+}

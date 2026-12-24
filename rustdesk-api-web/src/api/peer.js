@@ -61,3 +61,11 @@ export function setPassword(data) {
   });
 }
 
+export function kick(data) {
+  return request({
+    url: '/peer/kick',
+    method: 'post',
+    data,
+  });
+}
+

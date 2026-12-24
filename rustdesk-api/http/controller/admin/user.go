@@ -382,6 +382,10 @@ func (ct *User) TotpEnable(c *gin.Context) {
 		return
 	}
 	u := service.AllService.CurUser(c)
+	if u.TotpEnabled {
+		response.Fail(c, 101, "2FA is already enabled")
+		return
+	}
 	if u.TotpSecret == "" {
 		response.Fail(c, 101, "Run 2FA setup first")
 		return

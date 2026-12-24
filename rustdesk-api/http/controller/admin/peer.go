@@ -117,12 +117,7 @@ func (ct *Peer) List(c *gin.Context) {
 			tx.Where("alias like ?", "%"+query.Alias+"%")
 		}
 	})
-	if len(res.Peers) > 0 {
-		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
-		for _, p := range res.Peers {
-			p.HbbsOnline = onlineSet[p.Id]
-		}
-	}
+	service.AllService.PeerService.EnrichOnlineStatus(res.Peers)
 	response.Success(c, res)
 }
 
@@ -245,12 +240,7 @@ func (ct *Peer) SimpleData(c *gin.Context) {
 			tx.Where("user_id = ? OR id IN (SELECT id FROM address_books WHERE user_id = ?)", u.Id, u.Id)
 		}
 	})
-	if len(res.Peers) > 0 {
-		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
-		for _, p := range res.Peers {
-			p.HbbsOnline = onlineSet[p.Id]
-		}
-	}
+	service.AllService.PeerService.EnrichOnlineStatus(res.Peers)
 	response.Success(c, res)
 }
 
@@ -287,4 +277,25 @@ func (ct *Peer) SetPassword(c *gin.Context) {
 		return
 	}
 	response.Success(c, nil)
+}
+
+type peerKickForm struct {
+	Id string `json:"id" validate:"required"`
+}
+
+// Kick removes a peer from hbbs in-memory registry so it must re-register.
+func (ct *Peer) Kick(c *gin.Context) {
+	var f peerKickForm
+	if err := c.ShouldBindJSON(&f); err != nil || f.Id == "" {
+		response.Fail(c, 101, response.TranslateMsg(c, "ParamsError"))
+		return
+	}
+	port := global.Config.Admin.IdServerPort - 1
+	res, err := service.AllService.SendCmd(port, "kick", f.Id)
+	if err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	service.AllService.ServerCmdService.InvalidateOnlinePeerCache()
+	response.Success(c, gin.H{"kicked": res})
 }

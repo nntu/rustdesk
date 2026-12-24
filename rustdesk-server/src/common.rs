@@ -1,10 +1,10 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use clap::{Arg, Command};
-use hbb_common::{
+use rd_proto::{
     allow_err, anyhow::{Context, Result}, get_version_number, log, ResultType
 };
 use ini::Ini;
-use sodiumoxide::crypto::sign;
+use rd_proto::crypto::sign;
 use std::{
     io::prelude::*,
     io::Read,
@@ -158,8 +158,8 @@ pub fn gen_sk(wait: u64) -> (String, Option<sign::SecretKey>) {
 
 #[cfg(unix)]
 pub async fn listen_signal() -> Result<()> {
-    use hbb_common::tokio;
-    use hbb_common::tokio::signal::unix::{signal, SignalKind};
+    use rd_proto::tokio;
+    use rd_proto::tokio::signal::unix::{signal, SignalKind};
 
     tokio::spawn(async {
         let mut s = signal(SignalKind::terminate())?;
@@ -200,16 +200,16 @@ pub fn check_software_update() {
     });
 }
 
-fn check_software_update_() -> hbb_common::ResultType<()> {
+fn check_software_update_() -> rd_proto::ResultType<()> {
     let (request, url) =
-        hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_SERVER.to_string());
+        rd_proto::version_check_request(rd_proto::VER_TYPE_RUSTDESK_SERVER.to_string());
     let body = serde_json::to_vec(&request)?;
     let mut latest_release_response = ureq::post(&url)
         .header("Content-Type", "application/json")
         .send(body.as_slice())?;
 
     let bytes = latest_release_response.body_mut().read_to_vec()?;
-    let resp: hbb_common::VersionCheckResponse = serde_json::from_slice(&bytes)?;
+    let resp: rd_proto::VersionCheckResponse = serde_json::from_slice(&bytes)?;
     let response_url = resp.url;
     let latest_release_version = response_url.rsplit('/').next().unwrap_or_default();
     if get_version_number(&latest_release_version) > get_version_number(crate::version::VERSION) {
