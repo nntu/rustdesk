@@ -19,7 +19,7 @@ RUN pnpm run build
 # ==============================================================================
 # STAGE 2: Build Go Backend
 # ==============================================================================
-FROM golang:1.26.4-alpine AS backend-builder
+FROM golang:1.27.4-alpine AS backend-builder
 WORKDIR /app
 
 RUN apk add --no-cache gcc musl-dev git
