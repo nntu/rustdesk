@@ -196,9 +196,11 @@ static mut CACHED_FINGERPRINTS: Option<HashMap<String, Vec<u8>>> = None;
 
 impl FingerprintingInfo {
     fn new() -> Self {
-        let mut sys = System::new();
-        sys.refresh_cpu();
-        let cpu = sys.cpus().first();
+        let sys = System::new().ok().map(|mut s| {
+            s.refresh_cpu_all();
+            s
+        });
+        let cpu = sys.as_ref().and_then(|s| s.cpus().first());
         let id = {
             let mut id = crate::config::Config::get_id();
             id.truncate(16);
@@ -217,9 +219,9 @@ impl FingerprintingInfo {
             speed_max: cpu
                 .map(|cpu| cpu.frequency().to_string())
                 .unwrap_or_default(),
-            cores: sys.cpus().len().to_string(),
-            physical_cores: sys.physical_core_count().unwrap_or(1).to_string(),
-            mem_total: sys.total_memory().to_string(),
+            cores: sys.as_ref().map(|s| s.cpus().len()).unwrap_or(0).to_string(),
+            physical_cores: System::physical_core_count().unwrap_or(1).to_string(),
+            mem_total: sys.as_ref().map(|s| s.total_memory()).unwrap_or(0).to_string(),
             platform: std::env::consts::OS.to_string(),
             arch: std::env::consts::ARCH.to_string(),
             id,
@@ -227,14 +229,11 @@ impl FingerprintingInfo {
             addr: "0".repeat(16),
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             addr: {
-                let mut addr = default_net::get_mac().map(|m| m.addr).unwrap_or_default();
-                if addr.is_empty() {
-                    addr = mac_address::get_mac_address()
-                        .ok()
-                        .and_then(|mac| mac)
-                        .map(|mac| mac.to_string())
-                        .unwrap_or_else(|| "".to_string());
-                }
+                let mut addr = mac_address::get_mac_address()
+                    .ok()
+                    .and_then(|mac| mac)
+                    .map(|mac| mac.to_string())
+                    .unwrap_or_default();
                 addr = addr.replace(":", "");
                 format!("{:0<16}", addr)
             },

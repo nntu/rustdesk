@@ -481,36 +481,38 @@ impl Config2 {
 pub fn load_path<T: serde::Serialize + serde::de::DeserializeOwned + Default + std::fmt::Debug>(
     file: PathBuf,
 ) -> T {
-    let cfg = match confy::load_path(&file) {
-        Ok(config) => config,
+    let content = match fs::read_to_string(&file) {
+        Ok(c) => c,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return T::default(),
         Err(err) => {
-            if let confy::ConfyError::GeneralLoadError(err) = &err {
-                if err.kind() == std::io::ErrorKind::NotFound {
-                    return T::default();
-                }
-            }
+            log::error!("Failed to load config '{}': {}", file.display(), err);
+            return T::default();
+        }
+    };
+    match toml::from_str(&content) {
+        Ok(cfg) => cfg,
+        Err(err) => {
             log::error!("Failed to load config '{}': {}", file.display(), err);
             T::default()
         }
-    };
-    cfg
+    }
 }
 
 #[inline]
 pub fn store_path<T: serde::Serialize>(path: PathBuf, cfg: T) -> crate::ResultType<()> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+    let content = toml::to_string_pretty(&cfg)?;
+    fs::write(&path, content)?;
     #[cfg(not(windows))]
     {
         use std::os::unix::fs::PermissionsExt;
-        Ok(confy::store_path_perms(
-            path,
-            cfg,
-            fs::Permissions::from_mode(0o600),
-        )?)
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
     }
-    #[cfg(windows)]
-    {
-        Ok(confy::store_path(path, cfg)?)
-    }
+    Ok(())
 }
 
 impl Config {
@@ -602,7 +604,7 @@ impl Config {
         return PathBuf::from(APP_HOME_DIR.read().unwrap().as_str());
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
-            if let Some(path) = dirs_next::home_dir() {
+            if let Some(path) = dirs::home_dir() {
                 patch(path)
             } else if let Ok(path) = std::env::current_dir() {
                 path
@@ -627,7 +629,7 @@ impl Config {
             let org = ORG.read().unwrap().clone();
             // /var/root for root
             if let Some(project) =
-                directories_next::ProjectDirs::from("", &org, &APP_NAME.read().unwrap())
+                directories::ProjectDirs::from("", &org, &APP_NAME.read().unwrap())
             {
                 let mut path = patch(project.config_dir().to_path_buf());
                 path.push(p);
@@ -641,7 +643,7 @@ impl Config {
     pub fn log_path() -> PathBuf {
         #[cfg(target_os = "macos")]
         {
-            if let Some(path) = dirs_next::home_dir().as_mut() {
+            if let Some(path) = dirs::home_dir().as_mut() {
                 path.push(format!("Library/Logs/{}", *APP_NAME.read().unwrap()));
                 return path.clone();
             }
@@ -826,8 +828,8 @@ impl Config {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
             return Some(
-                rand::thread_rng()
-                    .gen_range(1_000_000_000..2_000_000_000)
+                rand::rng()
+                    .random_range(1_000_000_000..2_000_000_000)
                     .to_string(),
             );
         }
@@ -848,9 +850,9 @@ impl Config {
     }
 
     pub fn get_auto_password(length: usize) -> String {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         (0..length)
-            .map(|_| CHARS[rng.gen::<usize>() % CHARS.len()])
+            .map(|_| CHARS[rng.random_range(0..CHARS.len())])
             .collect()
     }
 
@@ -981,8 +983,8 @@ impl Config {
     pub fn update_id() {
         // to-do: how about if one ip register a lot of ids?
         let id = Self::get_id();
-        let mut rng = rand::thread_rng();
-        let new_id = rng.gen_range(1_000_000_000..2_000_000_000).to_string();
+        let mut rng = rand::rng();
+        let new_id = rng.random_range(1_000_000_000..2_000_000_000).to_string();
         Config::set_id(&new_id);
         log::info!("id updated from {} to {}", id, new_id);
     }
@@ -1197,37 +1199,24 @@ const PEERS: &str = "peers";
 impl PeerConfig {
     pub fn load(id: &str) -> PeerConfig {
         let _lock = CONFIG.read().unwrap();
-        match confy::load_path(Self::path(id)) {
-            Ok(config) => {
-                let mut config: PeerConfig = config;
-                let mut store = false;
-                let (password, _, store2) =
-                    decrypt_vec_or_original(&config.password, PASSWORD_ENC_VERSION);
-                config.password = password;
+        let mut config: PeerConfig = load_path(Self::path(id));
+        let mut store = false;
+        let (password, _, store2) =
+            decrypt_vec_or_original(&config.password, PASSWORD_ENC_VERSION);
+        config.password = password;
+        store = store || store2;
+        for opt in ["rdp_password", "os-username", "os-password"] {
+            if let Some(v) = config.options.get_mut(opt) {
+                let (encrypted, _, store2) =
+                    decrypt_str_or_original(v, PASSWORD_ENC_VERSION);
+                *v = encrypted;
                 store = store || store2;
-                for opt in ["rdp_password", "os-username", "os-password"] {
-                    if let Some(v) = config.options.get_mut(opt) {
-                        let (encrypted, _, store2) =
-                            decrypt_str_or_original(v, PASSWORD_ENC_VERSION);
-                        *v = encrypted;
-                        store = store || store2;
-                    }
-                }
-                if store {
-                    config.store_(id);
-                }
-                config
-            }
-            Err(err) => {
-                if let confy::ConfyError::GeneralLoadError(err) = &err {
-                    if err.kind() == std::io::ErrorKind::NotFound {
-                        return Default::default();
-                    }
-                }
-                log::error!("Failed to load peer config '{}': {}", id, err);
-                Default::default()
             }
         }
+        if store {
+            config.store_(id);
+        }
+        config
     }
 
     pub fn store(&self, id: &str) {
@@ -1747,13 +1736,7 @@ pub struct LanPeers {
 impl LanPeers {
     pub fn load() -> LanPeers {
         let _lock = CONFIG.read().unwrap();
-        match confy::load_path(Config::file_("_lan_peers")) {
-            Ok(peers) => peers,
-            Err(err) => {
-                log::error!("Failed to load lan peers: {}", err);
-                Default::default()
-            }
-        }
+        load_path(Config::file_("_lan_peers"))
     }
 
     pub fn store(peers: &[DiscoveryPeer]) {

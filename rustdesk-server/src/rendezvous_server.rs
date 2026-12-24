@@ -1,6 +1,7 @@
 use crate::common::*;
 use crate::peer::*;
 use crate::jwt;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use hbb_common::{
     allow_err, bail,
     bytes::{Bytes, BytesMut},
@@ -1049,11 +1050,11 @@ impl RendezvousServer {
         let mut states = BytesMut::zeroed((peers.len() + 7) / 8);
         for (i, peer_id) in peers.iter().enumerate() {
             if let Some(peer) = self.pm.get_in_memory(peer_id).await {
-                let elapsed = peer.read().await.last_reg_time.elapsed().as_millis() as i32;
+                let elapsed = peer.read().await.last_reg_time.elapsed().as_millis();
                 // bytes index from left to right
                 let states_idx = i / 8;
                 let bit_idx = 7 - i % 8;
-                if elapsed < REG_TIMEOUT {
+                if elapsed < REG_TIMEOUT as u128 {
                     states[states_idx] |= 0x01 << bit_idx;
                 }
             }
@@ -1578,10 +1579,10 @@ impl RendezvousServer {
     fn get_server_sk(key: &str) -> (String, Option<sign::SecretKey>) {
         let mut out_sk = None;
         let mut key = key.to_owned();
-        if let Ok(sk) = base64::decode(&key) {
+        if let Ok(sk) = BASE64.decode(&key) {
             if sk.len() == sign::SECRETKEYBYTES {
                 log::info!("The key is a crypto private key");
-                key = base64::encode(&sk[(sign::SECRETKEYBYTES / 2)..]);
+                key = BASE64.encode(&sk[(sign::SECRETKEYBYTES / 2)..]);
                 let mut tmp = [0u8; sign::SECRETKEYBYTES];
                 tmp[..].copy_from_slice(&sk);
                 out_sk = Some(sign::SecretKey(tmp));

@@ -1,6 +1,7 @@
-use clap::App;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use clap::{Arg, Command};
 use hbb_common::{
-    allow_err, anyhow::{Context, Result}, get_version_number, log, tokio, ResultType
+    allow_err, anyhow::{Context, Result}, get_version_number, log, ResultType
 };
 use ini::Ini;
 use sodiumoxide::crypto::sign;
@@ -53,12 +54,12 @@ fn arg_name(name: &str) -> String {
 }
 
 #[allow(dead_code)]
-pub fn init_args(args: &str, name: &str, about: &str) {
-    let matches = App::new(name)
+pub fn init_args(args: Vec<Arg>, name: &'static str, about: &'static str) {
+    let matches = Command::new(name)
         .version(crate::version::VERSION)
         .author("Purslane Ltd. <info@rustdesk.com>")
         .about(about)
-        .args_from_usage(args)
+        .args(args)
         .get_matches();
     if let Ok(v) = Ini::load_from_file(".env") {
         if let Some(section) = v.section(None::<String>) {
@@ -67,7 +68,7 @@ pub fn init_args(args: &str, name: &str, about: &str) {
                 .for_each(|(k, v)| std::env::set_var(arg_name(k), v));
         }
     }
-    if let Some(config) = matches.value_of("config") {
+    if let Some(config) = matches.get_one::<String>("config") {
         if let Ok(v) = Ini::load_from_file(config) {
             if let Some(section) = v.section(None::<String>) {
                 section
@@ -76,9 +77,10 @@ pub fn init_args(args: &str, name: &str, about: &str) {
             }
         }
     }
-    for (k, v) in matches.args {
-        if let Some(v) = v.vals.first() {
-            std::env::set_var(arg_name(k), v.to_string_lossy().to_string());
+    for id in matches.ids() {
+        let key = id.as_str();
+        if let Some(v) = matches.get_one::<String>(key) {
+            std::env::set_var(arg_name(key), v);
         }
     }
 }
@@ -113,11 +115,11 @@ pub fn gen_sk(wait: u64) -> (String, Option<sign::SecretKey>) {
         let mut contents = String::new();
         if file.read_to_string(&mut contents).is_ok() {
             let contents = contents.trim();
-            let sk = base64::decode(contents).unwrap_or_default();
+            let sk = BASE64.decode(contents).unwrap_or_default();
             if sk.len() == sign::SECRETKEYBYTES {
                 let mut tmp = [0u8; sign::SECRETKEYBYTES];
                 tmp[..].copy_from_slice(&sk);
-                let pk = base64::encode(&tmp[sign::SECRETKEYBYTES / 2..]);
+                let pk = BASE64.encode(&tmp[sign::SECRETKEYBYTES / 2..]);
                 log::info!("Private key comes from {}", sk_file);
                 return (pk, Some(sign::SecretKey(tmp)));
             } else {
@@ -129,7 +131,7 @@ pub fn gen_sk(wait: u64) -> (String, Option<sign::SecretKey>) {
     } else {
         let gen_func = || {
             let (tmp, sk) = sign::gen_keypair();
-            (base64::encode(tmp), sk)
+            (BASE64.encode(tmp), sk)
         };
         let (mut pk, mut sk) = gen_func();
         for _ in 0..300 {
@@ -142,7 +144,7 @@ pub fn gen_sk(wait: u64) -> (String, Option<sign::SecretKey>) {
         if let Ok(mut f) = std::fs::File::create(&pub_file) {
             f.write_all(pk.as_bytes()).ok();
             if let Ok(mut f) = std::fs::File::create(sk_file) {
-                let s = base64::encode(&sk);
+                let s = BASE64.encode(&sk);
                 if f.write_all(s.as_bytes()).is_ok() {
                     log::info!("Private/public key written to {}/{}", sk_file, pub_file);
                     log::debug!("Public key: {}", pk);
@@ -198,16 +200,15 @@ pub fn check_software_update() {
     });
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn check_software_update_() -> hbb_common::ResultType<()> {
-    let (request, url) = hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_SERVER.to_string());
-    let latest_release_response = reqwest::Client::builder().build()?
-        .post(url)
-        .json(&request)
-        .send()
-        .await?;
+fn check_software_update_() -> hbb_common::ResultType<()> {
+    let (request, url) =
+        hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_SERVER.to_string());
+    let body = serde_json::to_vec(&request)?;
+    let mut latest_release_response = ureq::post(&url)
+        .header("Content-Type", "application/json")
+        .send(body.as_slice())?;
 
-    let bytes = latest_release_response.bytes().await?;
+    let bytes = latest_release_response.body_mut().read_to_vec()?;
     let resp: hbb_common::VersionCheckResponse = serde_json::from_slice(&bytes)?;
     let response_url = resp.url;
     let latest_release_version = response_url.rsplit('/').next().unwrap_or_default();

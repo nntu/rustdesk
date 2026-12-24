@@ -1,4 +1,4 @@
-use clap::App;
+use clap::{Arg, Command};
 mod common;
 mod relay_server;
 use flexi_logger::*;
@@ -12,16 +12,24 @@ fn main() -> ResultType<()> {
         .format(opt_format)
         .write_mode(WriteMode::Async)
         .start()?;
-    let args = format!(
-        "-p, --port=[NUMBER(default={RELAY_PORT})] 'Sets the listening port'
-        -k, --key=[KEY] 'Only allow the client with the same key'
-        ",
-    );
-    let matches = App::new("hbbr")
+    let matches = Command::new("hbbr")
         .version(version::VERSION)
         .author("Purslane Ltd. <info@rustdesk.com>")
         .about("RustDesk Relay Server")
-        .args_from_usage(&args)
+        .arg(
+            Arg::new("port")
+                .short('p')
+                .long("port")
+                .value_name("NUMBER")
+                .help("Sets the listening port"),
+        )
+        .arg(
+            Arg::new("key")
+                .short('k')
+                .long("key")
+                .value_name("KEY")
+                .help("Only allow the client with the same key"),
+        )
         .get_matches();
     if let Ok(v) = ini::Ini::load_from_file(".env") {
         if let Some(section) = v.section(None::<String>) {
@@ -35,11 +43,17 @@ fn main() -> ResultType<()> {
             port = v + 1;
         }
     }
+    let env_key = std::env::var("KEY").unwrap_or_default();
+    let port_str = port.to_string();
     start(
-        matches.value_of("port").unwrap_or(&port.to_string()),
         matches
-            .value_of("key")
-            .unwrap_or(&std::env::var("KEY").unwrap_or_default()),
+            .get_one::<String>("port")
+            .map(String::as_str)
+            .unwrap_or(&port_str),
+        matches
+            .get_one::<String>("key")
+            .map(String::as_str)
+            .unwrap_or(&env_key),
     )?;
     Ok(())
 }

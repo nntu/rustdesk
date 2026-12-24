@@ -41,7 +41,7 @@ pub use tokio_socks::IntoTargetAddr;
 pub use tokio_socks::TargetAddr;
 pub mod password_security;
 pub use chrono;
-pub use directories_next;
+pub use directories as directories_next;
 pub use libc;
 pub mod keyboard;
 pub use base64;
@@ -427,9 +427,8 @@ pub fn version_check_request(typ: String) -> (VersionCheckRequest, String) {
     const URL: &str = "https://api.rustdesk.com/version/latest";
 
     use sysinfo::System;
-    let system = System::new();
-    let os = system.distribution_id();
-    let os_version = system.os_version().unwrap_or_default();
+    let os = System::distribution_id();
+    let os_version = System::os_version().unwrap_or_default();
     let arch = std::env::consts::ARCH.to_string();
     #[allow(deprecated)]
     let device_id = fingerprint::get_fingerprint(None, None);

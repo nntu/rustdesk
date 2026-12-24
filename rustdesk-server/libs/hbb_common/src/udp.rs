@@ -16,8 +16,8 @@ pub enum FramedSocket {
 
 fn new_socket(addr: SocketAddr, reuse: bool, buf_size: usize) -> Result<Socket, std::io::Error> {
     let socket = match addr {
-        SocketAddr::V4(..) => Socket::new(Domain::ipv4(), Type::dgram(), None),
-        SocketAddr::V6(..) => Socket::new(Domain::ipv6(), Type::dgram(), None),
+        SocketAddr::V4(..) => Socket::new(Domain::IPV4, Type::DGRAM, None),
+        SocketAddr::V6(..) => Socket::new(Domain::IPV6, Type::DGRAM, None),
     }?;
     if reuse {
         // windows has no reuse_port, but its reuse_address
@@ -60,7 +60,7 @@ impl FramedSocket {
             .next()
             .context("could not resolve to any address")?;
         Ok(Self::Direct(UdpFramed::new(
-            UdpSocket::from_std(new_socket(addr, reuse, buf_size)?.into_udp_socket())?,
+            UdpSocket::from_std(new_socket(addr, reuse, buf_size)?.into())?,
             BytesCodec::new(),
         )))
     }

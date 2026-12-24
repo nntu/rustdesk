@@ -1,6 +1,6 @@
 [package]
 name = "hbbs"
-version = "1.1.15"
+version = "1.1.16"
 authors = ["rustdesk <info@rustdesk.com>"]
 edition = "2021"
 rust-version = "1.96"
@@ -23,39 +23,28 @@ serde_derive = "1.0"
 serde = "1.0"
 serde_json = "1.0"
 lazy_static = "1.4"
-clap = "2"
-rust-ini = "0.18"
-minreq = { version = "2.4", features = ["punycode"] }
-machine-uid = "0.2"
-mac_address = "1.1.5"
-whoami = "1.2"
-base64 = "0.13"
+clap = "4"
+rust-ini = "0.21"
+ureq = "3"
+base64 = "0.23.1"
 sqlx = { version = "0.8", features = [ "runtime-tokio", "sqlite", "macros", "chrono", "json" ] }
 async-trait = "0.1"
 async-speed-limit = { git = "https://github.com/open-trade/async-speed-limit" }
 uuid = { version = "1.0", features = ["v4"] }
-bcrypt = "0.13"
 chrono = "0.4"
 jsonwebtoken = "9"
 once_cell = "1.8"
 sodiumoxide = "0.2"
-tokio-tungstenite = "0.26"
-tungstenite = "0.26"
+tokio-tungstenite = "0.30"
+tungstenite = "0.30"
 regex = "1.4"
-flexi_logger = { version = "0.22", features = ["async", "use_chrono_for_offset", "dont_minimize_extra_stacks"] }
-ipnetwork = "0.20"
-local-ip-address = "0.5.1"
-dns-lookup = "1.0.8"
-ping = "0.4.0"
-flate2 = "1.0"
+flexi_logger = { version = "0.32", features = ["async", "dont_minimize_extra_stacks"] }
+ipnetwork = "0.21"
+local-ip-address = "0.6"
+dns-lookup = "4"
 
 
-[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-# https://github.com/rustdesk/rustdesk-server-pro/issues/189, using native-tls for better tls support
-reqwest = { git = "https://github.com/rustdesk-org/reqwest", features = ["blocking", "socks", "json", "native-tls", "gzip"], default-features=false }
-
-[target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
-reqwest = { git = "https://github.com/rustdesk-org/reqwest", features = ["blocking", "socks", "json", "rustls-tls", "rustls-tls-native-roots", "gzip"], default-features=false }
+# Removed reqwest git fork; version check uses minreq
 
 [build-dependencies]
 hbb_common = { path = "libs/hbb_common" }
