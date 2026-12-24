@@ -19,7 +19,7 @@ services:
     image: *server-image
     pull_policy: never
     container_name: rustdesk-hbbs
-    command: hbbs -r ${DOMAIN}:21117 -k _
+    command: hbbs -r ${DOMAIN}:21117 -k _ -M 4194304
     environment:
       - MUST_LOGIN=${MUST_LOGIN:-N}
       - RUSTDESK_API_JWT_KEY=${JWT_SECRET}

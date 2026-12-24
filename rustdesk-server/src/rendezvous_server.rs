@@ -73,7 +73,9 @@ use once_cell::sync::Lazy;
 use tokio::sync::Mutex as TokioMutex; // differentiate if needed
 #[derive(Clone)]
 struct PunchReqEntry { tm: Instant, from_ip: String, to_ip: String, to_id: String }
-static PUNCH_REQS: Lazy<TokioMutex<Vec<PunchReqEntry>>> = Lazy::new(|| TokioMutex::new(Vec::new()));
+const MAX_PUNCH_REQS: usize = 2000;
+static PUNCH_REQS: Lazy<TokioMutex<std::collections::VecDeque<PunchReqEntry>>> =
+    Lazy::new(|| TokioMutex::new(std::collections::VecDeque::with_capacity(MAX_PUNCH_REQS)));
 const PUNCH_REQ_DEDUPE_SEC: u64 = 60;
 
 #[derive(Clone)]
@@ -385,94 +387,16 @@ impl RendezvousServer {
                     if rk.uuid.is_empty() || rk.pk.is_empty() {
                         return Ok(());
                     }
-                    let id = rk.id;
-                    let ip = addr.ip().to_string();
-                    if id.len() < 6 {
+                    if rk.id.len() < 6 {
                         return send_rk_res(socket, addr, UUID_MISMATCH).await;
                     } else if rk.no_register_device {
-                        log::debug!("Skip persisting unregistrable peer {}", id);
+                        log::debug!("Skip persisting unregistrable peer {}", rk.id);
                         return send_rk_res(socket, addr, register_pk_response::Result::OK).await;
-                    } else if !self.check_ip_blocker(&ip, &id).await {
-                        return send_rk_res(socket, addr, TOO_FREQUENT).await;
                     }
-                    let peer = self.pm.get_or(&id).await;
-                    let (changed, ip_changed) = {
-                        let peer = peer.read().await;
-                        if peer.uuid.is_empty() {
-                            (true, false)
-                        } else {
-                            if peer.uuid == rk.uuid {
-                                if peer.info.ip != ip && peer.pk != rk.pk {
-                                    log::warn!(
-                                        "Peer {} ip/pk mismatch: {}/{:?} vs {}/{:?}",
-                                        id,
-                                        ip,
-                                        rk.pk,
-                                        peer.info.ip,
-                                        peer.pk,
-                                    );
-                                    drop(peer);
-                                    return send_rk_res(socket, addr, UUID_MISMATCH).await;
-                                }
-                            } else {
-                                log::warn!(
-                                    "Peer {} uuid mismatch: {:?} vs {:?}",
-                                    id,
-                                    rk.uuid,
-                                    peer.uuid
-                                );
-                                drop(peer);
-                                return send_rk_res(socket, addr, UUID_MISMATCH).await;
-                            }
-                            let ip_changed = peer.info.ip != ip;
-                            (
-                                peer.uuid != rk.uuid || peer.pk != rk.pk || ip_changed,
-                                ip_changed,
-                            )
-                        }
-                    };
-                    let mut req_pk = peer.read().await.reg_pk;
-                    if req_pk.1.elapsed().as_secs() > 6 {
-                        req_pk.0 = 0;
-                    } else if req_pk.0 > 2 {
-                        return send_rk_res(socket, addr, TOO_FREQUENT).await;
-                    }
-                    req_pk.0 += 1;
-                    req_pk.1 = Instant::now();
-                    peer.write().await.reg_pk = req_pk;
-                    if ip_changed {
-                        let mut lock = IP_CHANGES.lock().await;
-                        if let Some((tm, ips)) = lock.get_mut(&id) {
-                            if tm.elapsed().as_secs() > IP_CHANGE_DUR {
-                                *tm = Instant::now();
-                                ips.clear();
-                                ips.insert(ip.clone(), 1);
-                            } else if let Some(v) = ips.get_mut(&ip) {
-                                *v += 1;
-                            } else {
-                                ips.insert(ip.clone(), 1);
-                            }
-                        } else {
-                            lock.insert(
-                                id.clone(),
-                                (Instant::now(), HashMap::from([(ip.clone(), 1)])),
-                            );
-                        }
-                    }
-                    let result = if changed {
-                        self.pm.update_pk(id, peer, addr, rk.uuid, rk.pk, ip).await
-                    } else {
-                        let mut state = peer.write().await;
-                        state.socket_addr = addr;
-                        state.last_reg_time = Instant::now();
-                        register_pk_response::Result::OK
-                    };
-                    let mut msg_out = RendezvousMessage::new();
-                    msg_out.set_register_pk_response(RegisterPkResponse {
-                        result: result.into(),
-                        ..Default::default()
+                    let mut me = self.clone();
+                    tokio::spawn(async move {
+                        me.handle_udp_register_pk(rk, addr).await;
                     });
-                    socket.send(&msg_out, addr).await?
                 }
                 Some(rendezvous_message::Union::PunchHoleRequest(ph)) => {
                     if self.pm.is_in_memory(&ph.id).await {
@@ -974,7 +898,12 @@ impl RendezvousServer {
                         break;
                     }
                 }
-                if !dup { lock.push(PunchReqEntry { tm: Instant::now(), from_ip, to_ip, to_id: to_id_clone }); }
+                if !dup {
+                    if lock.len() >= MAX_PUNCH_REQS {
+                        lock.pop_front();
+                    }
+                    lock.push_back(PunchReqEntry { tm: Instant::now(), from_ip, to_ip, to_id: to_id_clone });
+                }
             }
 
             let mut msg_out = RendezvousMessage::new();
@@ -1156,6 +1085,100 @@ impl RendezvousServer {
     }
 
     #[inline]
+    async fn handle_udp_register_pk(&mut self, rk: RegisterPk, addr: SocketAddr) {
+        let id = rk.id;
+        let ip = addr.ip().to_string();
+        let send_res = |res: register_pk_response::Result| {
+            let mut msg_out = RendezvousMessage::new();
+            msg_out.set_register_pk_response(RegisterPkResponse {
+                result: res.into(),
+                ..Default::default()
+            });
+            self.tx.send(Data::Msg(Box::new(msg_out), addr)).ok();
+        };
+
+        if !self.check_ip_blocker(&ip, &id).await {
+            send_res(TOO_FREQUENT);
+            return;
+        }
+        let peer = self.pm.get_or(&id).await;
+        let (changed, ip_changed) = {
+            let peer = peer.read().await;
+            if peer.uuid.is_empty() {
+                (true, false)
+            } else {
+                if peer.uuid == rk.uuid {
+                    if peer.info.ip != ip && peer.pk != rk.pk {
+                        log::warn!(
+                            "Peer {} ip/pk mismatch: {}/{:?} vs {}/{:?}",
+                            id,
+                            ip,
+                            rk.pk,
+                            peer.info.ip,
+                            peer.pk,
+                        );
+                        drop(peer);
+                        send_res(UUID_MISMATCH);
+                        return;
+                    }
+                } else {
+                    log::warn!(
+                        "Peer {} uuid mismatch: {:?} vs {:?}",
+                        id,
+                        rk.uuid,
+                        peer.uuid
+                    );
+                    drop(peer);
+                    send_res(UUID_MISMATCH);
+                    return;
+                }
+                let ip_changed = peer.info.ip != ip;
+                (
+                    peer.uuid != rk.uuid || peer.pk != rk.pk || ip_changed,
+                    ip_changed,
+                )
+            }
+        };
+        let mut req_pk = peer.read().await.reg_pk;
+        if req_pk.1.elapsed().as_secs() > 6 {
+            req_pk.0 = 0;
+        } else if req_pk.0 > 2 {
+            send_res(TOO_FREQUENT);
+            return;
+        }
+        req_pk.0 += 1;
+        req_pk.1 = Instant::now();
+        peer.write().await.reg_pk = req_pk;
+        if ip_changed {
+            let mut lock = IP_CHANGES.lock().await;
+            if let Some((tm, ips)) = lock.get_mut(&id) {
+                if tm.elapsed().as_secs() > IP_CHANGE_DUR {
+                    *tm = Instant::now();
+                    ips.clear();
+                    ips.insert(ip.clone(), 1);
+                } else if let Some(v) = ips.get_mut(&ip) {
+                    *v += 1;
+                } else {
+                    ips.insert(ip.clone(), 1);
+                }
+            } else {
+                lock.insert(
+                    id.clone(),
+                    (Instant::now(), HashMap::from([(ip.clone(), 1)])),
+                );
+            }
+        }
+        let result = if changed {
+            self.pm.update_pk(id, peer, addr, rk.uuid, rk.pk, ip).await
+        } else {
+            let mut state = peer.write().await;
+            state.socket_addr = addr;
+            state.last_reg_time = Instant::now();
+            register_pk_response::Result::OK
+        };
+        send_res(result);
+    }
+
     async fn handle_udp_punch_hole_request(
         &mut self,
         addr: SocketAddr,
