@@ -21,6 +21,7 @@ data/
 **/dist
 rustdesk-api/release
 rustdesk-api/docs
+rustdesk-server/libs
 
 # Docs & scripts (not used in Docker build)
 *.md

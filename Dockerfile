@@ -22,7 +22,7 @@ RUN pnpm run build
 FROM golang:1.27.4-alpine AS backend-builder
 WORKDIR /app
 
-RUN apk add --no-cache gcc musl-dev git
+RUN apk add --no-cache gcc musl-dev
 
 # Pin swag to match go.mod (avoid @latest invalidating cache on every build)
 RUN --mount=type=cache,target=/go/pkg/mod \

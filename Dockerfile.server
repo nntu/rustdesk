@@ -12,7 +12,7 @@ COPY ./rustdesk-server .
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/src/rustdesk-server/target \
-    cargo build --release && \
+    cargo build --release --bin hbbs --bin hbbr && \
     mkdir -p /usr/src/rustdesk-server/bin && \
     cp target/release/hbbs /usr/src/rustdesk-server/bin/hbbs && \
     cp target/release/hbbr /usr/src/rustdesk-server/bin/hbbr
