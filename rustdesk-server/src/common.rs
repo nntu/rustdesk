@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use clap::{Arg, Command};
 use rd_proto::{
-    allow_err, anyhow::{Context, Result}, get_version_number, log, ResultType
+    anyhow::{Context, Result}, log, ResultType
 };
 use ini::Ini;
 use rd_proto::crypto::sign;
@@ -189,31 +189,4 @@ pub async fn listen_signal() -> Result<()> {
 pub async fn listen_signal() -> Result<()> {
     let () = std::future::pending().await;
     unreachable!();
-}
-
-
-pub fn check_software_update() {
-    const ONE_DAY_IN_SECONDS: u64 = 60 * 60 * 24;
-    std::thread::spawn(move || loop {
-        std::thread::spawn(move || allow_err!(check_software_update_()));
-        std::thread::sleep(std::time::Duration::from_secs(ONE_DAY_IN_SECONDS));
-    });
-}
-
-fn check_software_update_() -> rd_proto::ResultType<()> {
-    let (request, url) =
-        rd_proto::version_check_request(rd_proto::VER_TYPE_RUSTDESK_SERVER.to_string());
-    let body = serde_json::to_vec(&request)?;
-    let mut latest_release_response = ureq::post(&url)
-        .header("Content-Type", "application/json")
-        .send(body.as_slice())?;
-
-    let bytes = latest_release_response.body_mut().read_to_vec()?;
-    let resp: rd_proto::VersionCheckResponse = serde_json::from_slice(&bytes)?;
-    let response_url = resp.url;
-    let latest_release_version = response_url.rsplit('/').next().unwrap_or_default();
-    if get_version_number(&latest_release_version) > get_version_number(crate::version::VERSION) {
-       log::info!("new version is available: {}", latest_release_version);
-    }
-    Ok(())
 }
