@@ -37,3 +37,4 @@ rustdesk-api/resources/admin/
 .tmp/
 .codebase-memory/
 .pnpm-store/.codebase-memory
+.codebase-memory
