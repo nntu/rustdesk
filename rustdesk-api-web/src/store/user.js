@@ -16,6 +16,7 @@ export const useUserStore = defineStore({
     role: '',
     avatar: '',
     route_names: [],
+    totp_enabled: false,
   }),
 
   actions: {

@@ -90,3 +90,26 @@ export function register(data) {
     data,
   });
 }
+
+export function totpSetup() {
+  return request({
+    url: '/user/totp/setup',
+    method: 'post',
+  });
+}
+
+export function totpEnable(data) {
+  return request({
+    url: '/user/totp/enable',
+    method: 'post',
+    data,
+  });
+}
+
+export function totpDisable(data) {
+  return request({
+    url: '/user/totp/disable',
+    method: 'post',
+    data,
+  });
+}

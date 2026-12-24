@@ -6,6 +6,7 @@ type Login struct {
 	Platform  string `json:"platform" label:"platform"`
 	Captcha   string `json:"captcha,omitempty" label:"Verification Code"`
 	CaptchaId string `json:"captcha_id,omitempty"`
+	TotpCode  string `json:"totp_code,omitempty"`
 }
 
 type LoginLogQuery struct {

@@ -267,7 +267,8 @@
 </template>
 
 <script setup>
-  import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue'
+  import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+  import { connectSSE } from '@/utils/sse'
   import { useRouter } from 'vue-router'
   import { batchRemove, create, list, remove, update, setPassword } from '@/api/peer'
   import { list as groupList } from '@/api/device_group'
@@ -645,6 +646,20 @@
     visibleColumns.value.splice(index + 1, 0, col)
 
   }
+
+  let closePeerSSE = null
+  onMounted(() => {
+    closePeerSSE = connectSSE('/admin/my/peer/events', (event, data) => {
+      if (event !== 'peers' || !Array.isArray(data?.online_ids)) return
+      const onlineSet = new Set(data.online_ids)
+      listRes.list.forEach((item) => {
+        item.hbbs_online = onlineSet.has(item.id)
+      })
+    })
+  })
+  onBeforeUnmount(() => {
+    closePeerSSE?.()
+  })
 </script>
 
 <style scoped lang="scss">

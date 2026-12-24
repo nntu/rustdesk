@@ -1,11 +1,14 @@
 package my
 
 import (
+	"encoding/json"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"rustdesk-api/http/request/admin"
 	"rustdesk-api/http/response"
 	"rustdesk-api/service"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -62,4 +65,67 @@ func (ct *Peer) List(c *gin.Context) {
 		}
 	}
 	response.Success(c, res)
+}
+
+// Events streams real-time hbbs online peer IDs via Server-Sent Events.
+func (ct *Peer) Events(c *gin.Context) {
+	u := service.AllService.CurUser(c)
+	isAdmin := service.AllService.UserService.IsAdmin(u)
+
+	c.Writer.Header().Set("Content-Type", "text/event-stream")
+	c.Writer.Header().Set("Cache-Control", "no-cache")
+	c.Writer.Header().Set("Connection", "keep-alive")
+	c.Writer.Header().Set("X-Accel-Buffering", "no")
+
+	collect := func() (string, []string) {
+		onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
+		var ids []string
+		if isAdmin {
+			ids = make([]string, 0, len(onlineSet))
+			for id := range onlineSet {
+				ids = append(ids, id)
+			}
+		} else {
+			myIDs := service.AllService.PeerService.IdsByUserId(u.Id)
+			ids = make([]string, 0, len(myIDs))
+			for _, id := range myIDs {
+				if onlineSet[id] {
+					ids = append(ids, id)
+				}
+			}
+		}
+		sort.Strings(ids)
+		return strings.Join(ids, ","), ids
+	}
+
+	writePeers := func(ids []string) {
+		payload, _ := json.Marshal(gin.H{"online_ids": ids})
+		_, _ = c.Writer.Write([]byte("event: peers\ndata: " + string(payload) + "\n\n"))
+		c.Writer.Flush()
+	}
+
+	lastKey, ids := collect()
+	writePeers(ids)
+
+	ticker := time.NewTicker(4 * time.Second)
+	keepalive := time.NewTicker(20 * time.Second)
+	defer ticker.Stop()
+	defer keepalive.Stop()
+
+	ctx := c.Request.Context()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			key, current := collect()
+			if key != lastKey {
+				lastKey = key
+				writePeers(current)
+			}
+		case <-keepalive.C:
+			_, _ = c.Writer.Write([]byte(": keepalive\n\n"))
+			c.Writer.Flush()
+		}
+	}
 }

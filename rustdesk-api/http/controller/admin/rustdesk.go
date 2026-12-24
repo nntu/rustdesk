@@ -7,6 +7,7 @@ import (
 	"rustdesk-api/http/response"
 	"rustdesk-api/model"
 	"rustdesk-api/service"
+	"strings"
 )
 
 type Rustdesk struct {
@@ -134,4 +135,30 @@ func (r *Rustdesk) SendCmd(c *gin.Context) {
 		return
 	}
 	response.Success(c, res)
+}
+
+// Stats returns live hbbs/hbbr runtime statistics for the admin dashboard.
+func (r *Rustdesk) Stats(c *gin.Context) {
+	onlineSet := service.AllService.ServerCmdService.OnlinePeerSet()
+	hbbsPort := global.Config.Admin.IdServerPort - 1
+	hbbrPort := global.Config.Admin.RelayServerPort
+
+	aur, _ := service.AllService.SendCmd(hbbsPort, "aur", "")
+	rs, _ := service.AllService.SendCmd(hbbsPort, "rs", "")
+	usageRaw, _ := service.AllService.SendCmd(hbbrPort, "usage", "")
+
+	var relayUsage []string
+	for _, line := range strings.Split(strings.TrimSpace(usageRaw), "\n") {
+		if l := strings.TrimSpace(line); l != "" {
+			relayUsage = append(relayUsage, l)
+		}
+	}
+
+	response.Success(c, gin.H{
+		"online_peers":     len(onlineSet),
+		"always_use_relay": strings.TrimSpace(aur),
+		"relay_servers":    strings.TrimSpace(rs),
+		"relay_active":     len(relayUsage),
+		"relay_usage":      relayUsage,
+	})
 }

@@ -57,6 +57,7 @@ func Init(g *gin.Engine) {
 func RustdeskCmdBind(adg *gin.RouterGroup) {
 	cont := &admin.Rustdesk{}
 	rg := adg.Group("/rustdesk").Use(middleware.AdminPrivilege())
+	rg.GET("/stats", cont.Stats)
 	rg.POST("/sendCmd", cont.SendCmd)
 	rg.GET("/cmdList", cont.CmdList)
 	rg.POST("/cmdDelete", cont.CmdDelete)
@@ -80,6 +81,9 @@ func UserBind(rg *gin.RouterGroup) {
 		aR.GET("/current", cont.Current)
 		aR.POST("/changeCurPwd", cont.ChangeCurPwd)
 		aR.POST("/myOauth", cont.MyOauth)
+		aR.POST("/totp/setup", cont.TotpSetup)
+		aR.POST("/totp/enable", cont.TotpEnable)
+		aR.POST("/totp/disable", cont.TotpDisable)
 		//aR.GET("/myPeer", cont.MyPeer)
 	}
 	aRP := rg.Group("/user").Use(middleware.AdminPrivilege())
@@ -303,6 +307,7 @@ func MyBind(rg *gin.RouterGroup) {
 	{
 		cont := &my.Peer{}
 		rg.GET("/my/peer/list", cont.List)
+		rg.GET("/my/peer/events", cont.Events)
 
 	}
 

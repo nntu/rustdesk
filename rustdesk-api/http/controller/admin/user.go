@@ -341,3 +341,79 @@ func (ct *User) Register(c *gin.Context) {
 	})
 	responseLoginSuccess(c, u, ut.Token)
 }
+
+type totpCodeForm struct {
+	Code string `json:"code" validate:"required"`
+}
+
+// TotpSetup generates a new TOTP secret for the current user without enabling it yet.
+func (ct *User) TotpSetup(c *gin.Context) {
+	u := service.AllService.CurUser(c)
+	if u.TotpEnabled {
+		response.Fail(c, 101, "2FA is already enabled")
+		return
+	}
+	secret, err := utils.GenerateTotpSecret()
+	if err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	if err := global.DB.Model(u).Update("totp_secret", secret).Error; err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	uri := utils.BuildOtpAuthURI("RustDesk API", u.Username, secret)
+	response.Success(c, gin.H{
+		"secret":      secret,
+		"otpauth_uri": uri,
+	})
+}
+
+// TotpEnable verifies a TOTP code and activates 2FA for the current user.
+func (ct *User) TotpEnable(c *gin.Context) {
+	var f totpCodeForm
+	if err := c.ShouldBindJSON(&f); err != nil {
+		response.Fail(c, 101, response.TranslateMsg(c, "ParamsError")+err.Error())
+		return
+	}
+	u := service.AllService.CurUser(c)
+	if u.TotpSecret == "" {
+		response.Fail(c, 101, "Run 2FA setup first")
+		return
+	}
+	if !utils.VerifyTotpCode(u.TotpSecret, f.Code) {
+		response.Fail(c, 101, "Invalid 2FA code")
+		return
+	}
+	if err := global.DB.Model(u).Update("totp_enabled", true).Error; err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	response.Success(c, nil)
+}
+
+// TotpDisable verifies the current TOTP code and disables 2FA for the current user.
+func (ct *User) TotpDisable(c *gin.Context) {
+	var f totpCodeForm
+	if err := c.ShouldBindJSON(&f); err != nil {
+		response.Fail(c, 101, response.TranslateMsg(c, "ParamsError")+err.Error())
+		return
+	}
+	u := service.AllService.CurUser(c)
+	if !u.TotpEnabled {
+		response.Fail(c, 101, "2FA is not enabled")
+		return
+	}
+	if !utils.VerifyTotpCode(u.TotpSecret, f.Code) {
+		response.Fail(c, 101, "Invalid 2FA code")
+		return
+	}
+	if err := global.DB.Model(u).Updates(map[string]any{
+		"totp_enabled": false,
+		"totp_secret":  "",
+	}).Error; err != nil {
+		response.Fail(c, 101, err.Error())
+		return
+	}
+	response.Success(c, nil)
+}

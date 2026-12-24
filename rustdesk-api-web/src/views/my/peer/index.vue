@@ -208,7 +208,8 @@
 </template>
 
 <script setup>
-  import { computed, h, onActivated, onMounted, reactive, ref, watch } from 'vue'
+  import { computed, h, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+  import { connectSSE } from '@/utils/sse'
   import { list } from '@/api/my/peer'
   import { ElButton, ElCheckbox, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElMessage, ElMessageBox } from 'element-plus'
   import { toWebClientLink } from '@/utils/webclient'
@@ -534,6 +535,20 @@
         ]),
     },
   ])
+
+  let closePeerSSE = null
+  onMounted(() => {
+    closePeerSSE = connectSSE('/admin/my/peer/events', (event, data) => {
+      if (event !== 'peers' || !Array.isArray(data?.online_ids)) return
+      const onlineSet = new Set(data.online_ids)
+      listRes.list.forEach((item) => {
+        item.hbbs_online = onlineSet.has(item.id)
+      })
+    })
+  })
+  onBeforeUnmount(() => {
+    closePeerSSE?.()
+  })
 
 </script>
 

@@ -8,8 +8,9 @@ type LoginPayload struct {
 	Email      string   `json:"email"`
 	Avatar     string   `json:"avatar"`
 	Token      string   `json:"token"`
-	RouteNames []string `json:"route_names"`
-	Nickname   string   `json:"nickname"`
+	RouteNames  []string `json:"route_names"`
+	Nickname    string   `json:"nickname"`
+	TotpEnabled bool     `json:"totp_enabled"`
 }
 
 func (lp *LoginPayload) FromUser(user *model.User) {
@@ -18,6 +19,7 @@ func (lp *LoginPayload) FromUser(user *model.User) {
 	lp.Email = user.Email
 	lp.Avatar = user.Avatar
 	lp.Nickname = user.Nickname
+	lp.TotpEnabled = user.TotpEnabled
 }
 
 type UserOauthItem struct {

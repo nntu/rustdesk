@@ -16,6 +16,40 @@
         <el-form-item :label="T('Password')" prop="password">
           <el-button type="danger" @click="showChangePwd">{{ T('ChangePassword') }}</el-button>
         </el-form-item>
+        <el-form-item label="2FA (TOTP)">
+          <div style="display:flex; flex-direction:column; gap:10px; max-width:450px; width:100%">
+            <div style="display:flex; align-items:center; gap:10px">
+              <el-tag :type="userStore.totp_enabled ? 'success' : 'info'">
+                {{ userStore.totp_enabled ? 'Enabled' : 'Disabled' }}
+              </el-tag>
+              <el-button v-if="!userStore.totp_enabled" type="primary" size="small" @click="startTotpSetup">
+                Setup 2FA
+              </el-button>
+            </div>
+            <template v-if="!userStore.totp_enabled && totpSetupData.secret">
+              <el-input :value="totpSetupData.secret" readonly>
+                <template #prepend>Secret</template>
+                <template #append>
+                  <el-button @click="copyText(totpSetupData.secret)">Copy</el-button>
+                </template>
+              </el-input>
+              <el-input :value="totpSetupData.otpauth_uri" readonly>
+                <template #prepend>URI</template>
+                <template #append>
+                  <el-button @click="copyText(totpSetupData.otpauth_uri)">Copy</el-button>
+                </template>
+              </el-input>
+              <div style="display:flex; gap:8px">
+                <el-input v-model="totpCode" maxlength="6" placeholder="6-digit TOTP code" style="max-width:200px" />
+                <el-button type="success" @click="confirmTotpEnable">Verify & Enable</el-button>
+              </div>
+            </template>
+            <div v-if="userStore.totp_enabled" style="display:flex; gap:8px">
+              <el-input v-model="totpCode" maxlength="6" placeholder="6-digit TOTP code" style="max-width:200px" />
+              <el-button type="danger" @click="confirmTotpDisable">Disable 2FA</el-button>
+            </div>
+          </div>
+        </el-form-item>
         <el-form-item label="OIDC">
           <el-table :data="oidcData" border fit class="oidc-table">
             <el-table-column :label="T('IdP')" prop="op" align="center"></el-table-column>
@@ -85,7 +119,8 @@
 
 <script setup>
   import changePwdDialog from '@/components/changePwdDialog.vue'
-  import { computed, ref, onMounted } from 'vue'
+  import { totpSetup, totpEnable, totpDisable } from '@/api/user'
+  import { computed, reactive, ref, onMounted } from 'vue'
   import { useUserStore } from '@/store/user'
   import { useAppStore } from '@/store/app'
   import { bind, unbind } from '@/api/oauth'
@@ -149,6 +184,35 @@
   }
 
   const html = computed(_ => marked(appStore.setting.hello||''))
+
+  const totpCode = ref('')
+  const totpSetupData = reactive({ secret: '', otpauth_uri: '' })
+  const startTotpSetup = async () => {
+    const res = await totpSetup().catch(_ => false)
+    if (res?.data) {
+      totpSetupData.secret = res.data.secret
+      totpSetupData.otpauth_uri = res.data.otpauth_uri
+      totpCode.value = ''
+    }
+  }
+  const confirmTotpEnable = async () => {
+    const res = await totpEnable({ code: totpCode.value }).catch(_ => false)
+    if (res && !res.code) {
+      ElMessage.success(T('OperationSuccess'))
+      totpSetupData.secret = ''
+      totpSetupData.otpauth_uri = ''
+      totpCode.value = ''
+      userStore.info()
+    }
+  }
+  const confirmTotpDisable = async () => {
+    const res = await totpDisable({ code: totpCode.value }).catch(_ => false)
+    if (res && !res.code) {
+      ElMessage.success(T('OperationSuccess'))
+      totpCode.value = ''
+      userStore.info()
+    }
+  }
 </script>
 
 <style scoped lang="scss">

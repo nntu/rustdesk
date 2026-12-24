@@ -12,6 +12,7 @@ import (
 	adResp "rustdesk-api/http/response/admin"
 	"rustdesk-api/model"
 	"rustdesk-api/service"
+	"rustdesk-api/utils"
 )
 
 type Login struct {
@@ -84,6 +85,18 @@ func (ct *Login) Login(c *gin.Context) {
 		}
 		response.Fail(c, 101, response.TranslateMsg(c, "UserDisabled"))
 		return
+	}
+
+	if u.TotpEnabled {
+		if f.TotpCode == "" {
+			response.Fail(c, 111, "2FA code required")
+			return
+		}
+		if !utils.VerifyTotpCode(u.TotpSecret, f.TotpCode) {
+			loginLimiter.RecordFailedAttempt(clientIp)
+			response.Fail(c, 111, "Invalid 2FA code")
+			return
+		}
 	}
 
 	ut := service.AllService.Login(u, &model.LoginLog{

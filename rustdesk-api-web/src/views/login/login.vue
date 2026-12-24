@@ -25,6 +25,9 @@
             </template>
           </el-input>
         </el-form-item>
+        <el-form-item label="2FA (TOTP)" v-if="needTotp">
+          <el-input v-model="form.totp_code" maxlength="6" placeholder="6-digit code" @keyup.enter.native="login" class="login-input"></el-input>
+        </el-form-item>
         <el-form-item>
           <div class="login-actions">
             <el-button @click="login" type="primary" class="login-button">{{ T('Login') }}</el-button>
@@ -86,10 +89,12 @@
     password: '',
     platform: platform,
     captcha: '',
-    captcha_id: ''
+    captcha_id: '',
+    totp_code: ''
   })
 
   const captchaCode = ref('')
+  const needTotp = ref(false)
   const redirect = route.query?.redirect
   const login = async () => {
     const res = await userStore.login(form).catch(e => e)
@@ -101,6 +106,9 @@
     if (res.code === 110) {
       // need captcha
       loadCaptcha()
+    }
+    if (res.code === 111) {
+      needTotp.value = true
     }
   }
 

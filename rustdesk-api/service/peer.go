@@ -145,3 +145,10 @@ func (ps *PeerService) BatchDelete(ids []uint) error {
 func (ps *PeerService) Update(u *model.Peer) error {
 	return DB.Model(u).Updates(u).Error
 }
+
+// IdsByUserId returns all peer IDs owned by userId.
+func (ps *PeerService) IdsByUserId(userId uint) []string {
+	var ids []string
+	DB.Model(&model.Peer{}).Where("user_id = ?", userId).Pluck("id", &ids)
+	return ids
+}
