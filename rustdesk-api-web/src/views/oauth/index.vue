@@ -10,18 +10,16 @@
     </el-card>
     <el-card class="list-body" shadow="hover">
       <el-table :data="listRes.list" v-loading="listRes.loading" border>
-        <el-table-column prop="id" label="ID" align="center"/>
-        <el-table-column prop="op" :label="T('IdP')" align="center"/>
-        <el-table-column prop="oauth_type" :label="T('Type')" align="center"/>
-        <el-table-column prop="auto_register" :label="T('AutoRegister')" align="center"/>
-        <el-table-column prop="pkce_enable" :label="T('PkceEnable')" align="center"/>
-        <el-table-column prop="pkce_method" :label="T('PkceMethod')" align="center"/>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center"/>
-        <el-table-column prop="updated_at" :label="T('UpdatedAt')" align="center"/>
-        <el-table-column :label="T('Actions')" align="center">
+        <el-table-column prop="id" label="ID" align="center" width="70"/>
+        <el-table-column prop="op" :label="T('IdP')" align="center" min-width="120"/>
+        <el-table-column prop="oauth_type" :label="T('Type')" align="center" width="100"/>
+        <el-table-column prop="auto_register" :label="T('AutoRegister')" align="center" width="120"/>
+        <el-table-column prop="pkce_enable" :label="T('PkceEnable')" align="center" width="110"/>
+        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" min-width="150"/>
+        <el-table-column :label="T('Actions')" align="center" width="160">
           <template #default="{row}">
-            <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
-            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+            <el-button size="small" @click="toEdit(row)">{{ T('Edit') }}</el-button>
+            <el-button size="small" type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>

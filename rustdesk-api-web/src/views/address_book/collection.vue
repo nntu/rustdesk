@@ -30,11 +30,11 @@
         </el-table-column>
         <el-table-column prop="name" :label="T('AddressBook')" align="center" />
         <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" />
-        <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="600" fixed="right">
+        <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="260">
           <template #default="{ row }">
-            <el-button type="primary" @click="showRules(row)">{{ T('ShareRules') }}</el-button>
-            <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
-            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+            <el-button size="small" type="primary" @click="showRules(row)">{{ T('ShareRules') }}</el-button>
+            <el-button size="small" @click="toEdit(row)">{{ T('Edit') }}</el-button>
+            <el-button size="small" type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>

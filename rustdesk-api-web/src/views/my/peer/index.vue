@@ -452,7 +452,7 @@
   const v2Columns = computed(() => [
     {
       key: 'selection',
-      width: 48,
+      width: 44,
       align: 'center',
       headerCellRenderer: () =>
         h(ElCheckbox, {
@@ -472,47 +472,60 @@
       title: 'ID',
       width: 155,
       cellRenderer: ({ rowData }) =>
-        h('span', { style: 'display:inline-flex;align-items:center;gap:6px;' }, [
-          h('span', null, rowData.id),
-          h(
-            ElIcon,
-            { style: 'cursor:pointer;', onClick: (e) => handleClipboard(rowData.id, e) },
-            () => h(CopyDocument),
-          ),
+        h('div', { class: 'cell-stack' }, [
+          h('span', { class: 'cell-main' }, [
+            h('span', null, rowData.id),
+            h(
+              ElIcon,
+              { class: 'copy-icon', onClick: (e) => handleClipboard(rowData.id, e) },
+              () => h(CopyDocument),
+            ),
+          ]),
+          rowData.alias ? h('span', { class: 'cell-sub' }, rowData.alias) : null,
         ]),
     },
-    { key: 'hostname', dataKey: 'hostname', title: T('Hostname'), width: 130 },
-    { key: 'username', dataKey: 'username', title: T('Username'), width: 120 },
+    {
+      key: 'hostname',
+      dataKey: 'hostname',
+      title: T('Hostname'),
+      width: 175,
+      cellRenderer: ({ rowData }) =>
+        h('div', { class: 'cell-stack' }, [
+          h('span', { class: 'cell-main' }, rowData.hostname || '—'),
+          h('span', { class: 'cell-sub' }, rowData.username || '—'),
+        ]),
+    },
+    {
+      key: 'os',
+      dataKey: 'os',
+      title: T('Os'),
+      width: 165,
+      cellRenderer: ({ rowData }) =>
+        h('div', { class: 'cell-stack' }, [
+          h('span', { class: 'cell-main' }, rowData.os || '—'),
+          rowData.version ? h('span', { class: 'cell-sub' }, `v${rowData.version}`) : null,
+        ]),
+    },
     {
       key: 'last_online_time',
       dataKey: 'last_online_time',
       title: T('LastOnlineTime'),
-      width: 145,
+      width: 165,
       cellRenderer: ({ rowData }) =>
-        h('div', { class: 'last_oline_time' }, [
-          h('span', null, rowData.last_online_time ? timeAgo(rowData.last_online_time * 1000) : '-'),
-          h('span', {
-            class: ['dot', (rowData.hbbs_online || timeDis(rowData.last_online_time) < 60) ? 'green' : 'red'],
-          }),
+        h('div', { class: 'cell-stack' }, [
+          h('div', { class: 'last_oline_time', style: 'justify-content:flex-start;' }, [
+            h('span', {
+              class: ['dot', (rowData.hbbs_online || timeDis(rowData.last_online_time) < 60) ? 'green' : 'red'],
+            }),
+            h('span', null, rowData.last_online_time ? timeAgo(rowData.last_online_time * 1000) : '-'),
+          ]),
+          h('span', { class: 'cell-sub' }, rowData.last_online_ip || '—'),
         ]),
-    },
-    { key: 'last_online_ip', dataKey: 'last_online_ip', title: T('LastOnlineIp'), width: 130 },
-    { key: 'os', dataKey: 'os', title: T('Os'), width: 120 },
-    { key: 'cpu', dataKey: 'cpu', title: 'CPU', width: 120 },
-    { key: 'memory', dataKey: 'memory', title: T('Memory'), width: 100 },
-    { key: 'version', dataKey: 'version', title: T('Version'), width: 85 },
-    { key: 'alias', dataKey: 'alias', title: T('Alias'), width: 100 },
-    {
-      key: 'deployed_at',
-      dataKey: 'deployed_at',
-      title: T('DeployedAt') || 'Ngay deploy',
-      width: 145,
-      cellRenderer: ({ rowData }) => h('span', null, rowData.deployed_at ? formatDeployedAt(rowData.deployed_at) : '-'),
     },
     {
       key: 'actions',
       title: T('Actions'),
-      width: 175,
+      width: 220,
       fixed: 'right',
       align: 'center',
       cellRenderer: ({ rowData }) =>
@@ -523,10 +536,15 @@
             () => T('Link'),
           ),
           h(
+            ElButton,
+            { size: 'small', onClick: () => toView(rowData) },
+            () => T('Details') || 'Chi tiết',
+          ),
+          h(
             ElDropdown,
             { trigger: 'click' },
             {
-              default: () => h(ElButton, { size: 'small' }, () => `${T('More') || 'Thêm'} ▾`),
+              default: () => h(ElButton, { size: 'small' }, () => '▾'),
               dropdown: () =>
                 h(ElDropdownMenu, null, () =>
                   [

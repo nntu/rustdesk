@@ -4,7 +4,7 @@ import { useUserStore } from '@/store/user';
 import { getToken } from '@/utils/auth';
 
 function backoffDelay(attempt) {
-  const base = Math.min(30000, 1000 * Math.pow(2, Math.max(0, attempt)));
+  const base = Math.min(30000, 1000 * 2 ** Math.max(0, attempt));
   const spread = base * 0.3;
   return Math.round(base - spread + Math.random() * spread * 2);
 }
@@ -63,8 +63,8 @@ export function connectSSE(path, onEvent, onStatus) {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        let idx;
-        while ((idx = buffer.indexOf('\n')) !== -1) {
+        let idx = buffer.indexOf('\n');
+        while (idx !== -1) {
           const rawLine = buffer.slice(0, idx);
           buffer = buffer.slice(idx + 1);
           const line = rawLine.replace(/\r$/, '');
@@ -87,6 +87,7 @@ export function connectSSE(path, onEvent, onStatus) {
           } else if (line.startsWith('data:')) {
             dataLines.push(line.slice(5).trimStart());
           }
+          idx = buffer.indexOf('\n');
         }
       }
     } catch (err) {
