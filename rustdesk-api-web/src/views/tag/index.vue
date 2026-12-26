@@ -34,10 +34,13 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="collection_id" :label="T('AddressBookName')" align="center" width="150">
+        <el-table-column prop="collection_id" :label="T('AddressBookName')" align="center" width="190">
           <template #default="{ row }">
-            <span v-if="row.collection_id === 0">{{ T('MyAddressBook') }}</span>
-            <span v-else>{{ row.collection?.name }}</span>
+            <el-tag v-if="row.collection_id === 0" type="info" size="small">{{ T('PersonalBookBadge') }}</el-tag>
+            <template v-else>
+              <el-tag type="success" size="small">{{ T('SharedBookBadge') }}</el-tag>
+              <span style="margin-left: 6px">{{ row.collection?.name }}</span>
+            </template>
           </template>
         </el-table-column>
         <el-table-column prop="name" :label="T('Name')" align="center" />

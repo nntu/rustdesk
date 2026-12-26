@@ -203,6 +203,9 @@ func (d *Dashboard) Overview(c *gin.Context) {
 	connScope(db.Model(&model.AuditConn{})).
 		Order("id desc").Limit(6).Find(&out.RecentList)
 
+	service.AllService.AuditService.EnrichAuditConns(out.ActiveList)
+	service.AllService.AuditService.EnrichAuditConns(out.RecentList)
+
 	out.Series = dashboardSeries{
 		Logins:      buildHourlySeries(hourStart, loginCounts),
 		Connections: buildHourlySeries(hourStart, connCounts),

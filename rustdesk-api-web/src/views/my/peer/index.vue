@@ -45,41 +45,49 @@
         </el-auto-resizer>
       </div>
       <el-table v-else :data="listRes.list" v-loading="listRes.loading" border size="small" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" align="center"/>
-        <el-table-column prop="id" label="ID" align="center" width="150">
+        <el-table-column type="selection" width="44" align="center"/>
+        <el-table-column prop="id" label="ID" min-width="145">
           <template #default="{row}">
-            <span>{{ row.id }} <el-icon @click="handleClipboard(row.id, $event)"><CopyDocument/></el-icon></span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="cpu" label="CPU" align="center" width="100" show-overflow-tooltip/>
-        <el-table-column prop="hostname" :label="T('Hostname')" align="center" width="120"/>
-        <el-table-column prop="memory" :label="T('Memory')" align="center" width="120"/>
-        <el-table-column prop="os" :label="T('Os')" align="center" width="120" show-overflow-tooltip/>
-        <el-table-column prop="last_online_time" :label="T('LastOnlineTime')" align="center" min-width="120">
-          <template #default="{row}">
-            <div class="last_oline_time">
-              <span> {{ row.last_online_time ? timeAgo(row.last_online_time * 1000) : '-' }}</span> <span class="dot" :class="{red: !row.hbbs_online && timeDis(row.last_online_time) >= 60, green: row.hbbs_online || timeDis(row.last_online_time) < 60}"></span>
+            <div class="cell-stack">
+              <span class="cell-main">{{ row.id }} <el-icon class="copy-icon" @click="handleClipboard(row.id, $event)"><CopyDocument/></el-icon></span>
+              <span v-if="row.alias" class="cell-sub">{{ row.alias }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="last_online_ip" :label="T('LastOnlineIp')" align="center" min-width="120"/>
-        <el-table-column prop="username" :label="T('Username')" align="center" width="120"/>
-        <el-table-column prop="uuid" :label="T('Uuid')" align="center" width="120" show-overflow-tooltip/>
-        <el-table-column prop="version" :label="T('Version')" align="center" width="80"/>
-        <el-table-column prop="alias" :label="T('Alias')" align="center" width="80"/>
-        <el-table-column prop="deployed_at" :label="T('DeployedAt') || 'Ngay deploy'" align="center" width="150">
+        <el-table-column prop="hostname" :label="T('Hostname')" min-width="165" show-overflow-tooltip>
           <template #default="{row}">
-            <span>{{ row.deployed_at ? formatDeployedAt(row.deployed_at) : '-' }}</span>
+            <div class="cell-stack">
+              <span class="cell-main">{{ row.hostname || '—' }}</span>
+              <span class="cell-sub">{{ row.username || '—' }}</span>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" width="150"/>
-        <el-table-column prop="updated_at" :label="T('UpdatedAt')" align="center" width="150"/>
-        <el-table-column :label="T('Actions')" align="center" width="175" class-name="table-actions" fixed="right">
+        <el-table-column prop="os" :label="T('Os')" min-width="150" show-overflow-tooltip>
+          <template #default="{row}">
+            <div class="cell-stack">
+              <span class="cell-main">{{ row.os || '—' }}</span>
+              <span v-if="row.version" class="cell-sub">v{{ row.version }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="last_online_time" :label="T('LastOnlineTime')" min-width="155">
+          <template #default="{row}">
+            <div class="cell-stack">
+              <div class="last_oline_time" style="justify-content:flex-start;">
+                <span class="dot" :class="{red: !row.hbbs_online && timeDis(row.last_online_time) >= 60, green: row.hbbs_online || timeDis(row.last_online_time) < 60}"></span>
+                <span>{{ row.last_online_time ? timeAgo(row.last_online_time * 1000) : '-' }}</span>
+              </div>
+              <span class="cell-sub">{{ row.last_online_ip || '—' }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="T('Actions')" align="center" width="220" class-name="table-actions">
           <template #default="{row}">
             <div style="display:inline-flex;align-items:center;gap:6px;">
               <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+              <el-button size="small" @click="toView(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
               <el-dropdown trigger="click">
-                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <el-button size="small">▾</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
@@ -223,6 +231,7 @@
   import { handleClipboard } from '@/utils/clipboard'
   import { batchCreateFromPeers, list as abList } from '@/api/my/address_book'
   import { showRemotePasswordDialog } from '@/utils/remotePassword'
+  import { showPeerDetailModal } from '@/utils/peerDetailModal'
 
   const useVirtualTable = ref(true)
   const appStore = useAppStore()
@@ -291,10 +300,9 @@
   })
 
   const toView = (row) => {
-    formVisible.value = true
-    //Assign the data in row to formData
-    Object.keys(formData).forEach(key => {
-      formData[key] = row[key]
+    showPeerDetailModal(row, {
+      onConnect: connectByClient,
+      isOnline: Boolean(row.hbbs_online || timeDis(row.last_online_time) < 60),
     })
   }
 
@@ -560,9 +568,9 @@
 .dot {
   width: 6px;
   height: 6px;
-  display: block;
+  display: inline-block;
   border-radius: 50%;
-  margin-left: 10px;
+  margin-right: 6px;
 
   &.red {
     background-color: red;
@@ -570,6 +578,33 @@
 
   &.green {
     background-color: green;
+  }
+}
+
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.cell-main {
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cell-sub {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.copy-icon {
+  cursor: pointer;
+  color: var(--el-text-color-secondary);
+  &:hover {
+    color: var(--el-color-primary);
   }
 }
 </style>

@@ -43,6 +43,120 @@ func (as *AuditService) InfoByPeerIdAndConnId(peerId string, connId int64) (res 
 	return
 }
 
+// EnrichAuditConns populates PeerHostname/PeerUsername and FromHostname/FromUsername
+// from registered peers and their logged-in users. When FromPeer is empty, it falls back
+// to matching LastOnlineIp (marked with FromInferred = true).
+func (as *AuditService) EnrichAuditConns(conns []*model.AuditConn) {
+	if DB == nil || len(conns) == 0 {
+		return
+	}
+	idSet := make(map[string]struct{})
+	ipSet := make(map[string]struct{})
+	for _, c := range conns {
+		if c == nil {
+			continue
+		}
+		if c.PeerId != "" {
+			idSet[c.PeerId] = struct{}{}
+		}
+		if c.FromPeer != "" {
+			idSet[c.FromPeer] = struct{}{}
+		} else if c.Ip != "" {
+			ipSet[c.Ip] = struct{}{}
+		}
+	}
+
+	peerById := make(map[string]*model.Peer)
+	if len(idSet) > 0 {
+		ids := make([]string, 0, len(idSet))
+		for id := range idSet {
+			ids = append(ids, id)
+		}
+		var peers []*model.Peer
+		DB.Where("id IN ?", ids).Find(&peers)
+		for _, p := range peers {
+			peerById[p.Id] = p
+		}
+	}
+
+	peerByIp := make(map[string]*model.Peer)
+	if len(ipSet) > 0 {
+		ips := make([]string, 0, len(ipSet))
+		for ip := range ipSet {
+			ips = append(ips, ip)
+		}
+		var ipPeers []*model.Peer
+		DB.Where("last_online_ip IN ?", ips).Order("last_online_time desc").Find(&ipPeers)
+		for _, p := range ipPeers {
+			if _, exists := peerByIp[p.LastOnlineIp]; !exists {
+				peerByIp[p.LastOnlineIp] = p
+			}
+		}
+	}
+
+	userIdSet := make(map[uint]struct{})
+	for _, p := range peerById {
+		if p.UserId > 0 {
+			userIdSet[p.UserId] = struct{}{}
+		}
+	}
+	for _, p := range peerByIp {
+		if p.UserId > 0 {
+			userIdSet[p.UserId] = struct{}{}
+		}
+	}
+
+	userById := make(map[uint]string)
+	if len(userIdSet) > 0 {
+		uids := make([]uint, 0, len(userIdSet))
+		for uid := range userIdSet {
+			uids = append(uids, uid)
+		}
+		var users []*model.User
+		DB.Select("id, username").Where("id IN ?", uids).Find(&users)
+		for _, u := range users {
+			userById[u.Id] = u.Username
+		}
+	}
+
+	displayPeer := func(p *model.Peer) (host, user string) {
+		if p == nil {
+			return "", ""
+		}
+		host = p.Alias
+		if host == "" {
+			host = p.Hostname
+		}
+		if p.UserId > 0 {
+			user = userById[p.UserId]
+		}
+		if user == "" {
+			user = p.Username
+		}
+		return host, user
+	}
+
+	for _, c := range conns {
+		if c == nil {
+			continue
+		}
+		if p, ok := peerById[c.PeerId]; ok {
+			c.PeerHostname, c.PeerUsername = displayPeer(p)
+		}
+		if c.FromPeer != "" {
+			if p, ok := peerById[c.FromPeer]; ok {
+				c.FromHostname, c.FromUsername = displayPeer(p)
+			}
+		} else if c.Ip != "" {
+			if p, ok := peerByIp[c.Ip]; ok && p.Id != c.PeerId {
+				c.FromInferred = true
+				c.FromInferredPeerId = p.Id
+				c.FromHostname, c.FromUsername = displayPeer(p)
+			}
+		}
+	}
+}
+
 // ConnInfoById
 func (as *AuditService) ConnInfoById(id uint) (res *model.AuditConn) {
 	res = &model.AuditConn{}

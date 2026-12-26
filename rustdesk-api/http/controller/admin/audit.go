@@ -42,6 +42,7 @@ func (a *Audit) ConnList(c *gin.Context) {
 		}
 		tx.Order("id desc")
 	})
+	service.AllService.AuditService.EnrichAuditConns(res.AuditConns)
 	response.Success(c, res)
 }
 

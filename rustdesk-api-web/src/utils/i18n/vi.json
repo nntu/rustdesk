@@ -464,7 +464,7 @@
     "One": "Đến máy cục bộ"
   },
   "AddressBookName": {
-    "One": "Tên sổ địa chỉ"
+    "One": "Loại / Nhóm sổ"
   },
   "AddRule": {
     "One": "Thêm quy tắc"
@@ -488,16 +488,22 @@
     "One": "Chia sẻ với"
   },
   "MyAddressBook": {
-    "One": "Sổ địa chỉ của tôi"
+    "One": "Sổ cá nhân (Riêng tư)"
   },
   "AddressBook": {
     "One": "Sổ địa chỉ"
   },
   "AddressBookNameManage": {
-    "One": "Quản lý tên sổ địa chỉ"
+    "One": "Sổ địa chỉ chia sẻ"
   },
   "MyAddressBookTips": {
-    "One": "\"Sổ địa chỉ của tôi\" là mục mặc định của hệ thống, không thể sửa hoặc xóa"
+    "One": "\"Sổ cá nhân (Riêng tư)\" là sổ mặc định của từng tài khoản (lưu hash tự đăng nhập), không thể sửa hoặc xóa"
+  },
+  "PersonalBookBadge": {
+    "One": "Cá nhân"
+  },
+  "SharedBookBadge": {
+    "One": "Chia sẻ"
   },
   "LastOnlineIp": {
     "One": "IP trực tuyến cuối"

@@ -33,16 +33,24 @@
             ></el-switch>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" :label="T('Remark')" align="center"/>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center"/>
-        <el-table-column prop="updated_at" :label="T('UpdatedAt')" align="center"/>
-        <el-table-column :label="T('Actions')" align="center" width="650">
+        <el-table-column prop="remark" :label="T('Remark')" show-overflow-tooltip/>
+        <el-table-column :label="T('Actions')" align="center" width="175">
           <template #default="{row}">
-            <el-button @click="toTag(row)">{{ T('UserTags') }}</el-button>
-            <el-button @click="toAddressBook(row)">{{ T('UserAddressBook') }}</el-button>
-            <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
-            <el-button type="warning" @click="changePass(row)">{{ T('ResetPassword') }}</el-button>
-            <el-button type="danger" @click="remove(row)">{{ T('Delete') }}</el-button>
+            <div style="display:inline-flex;align-items:center;gap:6px;">
+              <el-button size="small" @click="showDetail(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
+              <el-dropdown trigger="click">
+                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item @click="toTag(row)">{{ T('UserTags') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toAddressBook(row)">{{ T('UserAddressBook') }}</el-dropdown-item>
+                    <el-dropdown-item @click="toEdit(row)">{{ T('Edit') }}</el-dropdown-item>
+                    <el-dropdown-item @click="changePass(row)">{{ T('ResetPassword') }}</el-dropdown-item>
+                    <el-dropdown-item divided style="color:var(--el-color-danger);" @click="remove(row)">{{ T('Delete') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -66,6 +74,23 @@
   import { update } from '@/api/user'
   import { ElMessageBox, ElMessage } from 'element-plus'
   import { onMounted, watch } from 'vue'
+  import { showDetailModal } from '@/utils/peerDetailModal'
+
+  const showDetail = (row) => {
+    showDetailModal({
+      title: `${T('User')} · ${row.username}`,
+      fields: [
+        ['ID', row.id],
+        [T('Username'), row.username],
+        [T('Nickname'), row.nickname || '—'],
+        [T('Email'), row.email || '—'],
+        [T('Status'), row.status === ENABLE_STATUS ? 'Enabled' : 'Disabled'],
+        [T('Remark'), row.remark || '—'],
+        [T('CreatedAt'), row.created_at || '—'],
+        [T('UpdatedAt'), row.updated_at || '—'],
+      ],
+    })
+  }
   //list
   const {
     listRes,

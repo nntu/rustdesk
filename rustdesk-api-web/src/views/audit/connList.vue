@@ -17,24 +17,37 @@
     </el-card>
     <el-card class="list-body" shadow="hover">
       <el-table :data="listRes.list" v-loading="listRes.loading" border @selection-change="handleSelectionChange">
-        <el-table-column type="selection" align="center" width="50"/>
-        <el-table-column prop="id" label="ID" align="center" width="100"/>
-        <el-table-column :label="T('Peer')" prop="peer_id" align="center" width="120"/>
-        <el-table-column :label="T('FromPeer')" prop="from_peer" align="center" width="120"/>
-        <el-table-column :label="T('FromName')" prop="from_name" align="center" width="120"/>
-        <el-table-column :label="T('Ip')" prop="ip" align="center" width="120"/>
-        <el-table-column pop="type" :label="T('Type')" align="center" width="120">
+        <el-table-column type="selection" align="center" width="44"/>
+        <el-table-column prop="id" label="ID" align="center" width="75"/>
+        <el-table-column :label="`${T('FromPeer')} → ${T('Peer')}`" min-width="230">
           <template #default="{row}">
-            <el-tag v-if="row.type === 1" type="warning">{{ T('File') }}</el-tag>
-            <el-tag v-else>{{ T('Common') }}</el-tag>
+            <div style="display:flex;flex-direction:column;gap:2px;line-height:1.3;">
+              <span style="font-weight:500;">
+                {{ row.from_hostname || row.from_name || row.from_peer || row.from_inferred_peer_id || row.ip || '—' }}
+                <el-tag v-if="row.from_inferred" size="small" type="info" style="margin:0 4px;">~IP</el-tag>
+                → {{ row.peer_hostname || row.peer_id }}
+              </span>
+              <span style="font-size:12px;color:var(--el-text-color-secondary);">
+                {{ row.from_peer || row.from_inferred_peer_id || '—' }} ({{ row.from_username || '—' }})
+                → {{ row.peer_id }} ({{ row.peer_username || '—' }})
+              </span>
+            </div>
           </template>
         </el-table-column>
-        <el-table-column prop="uuid" label="uuid" align="center" width="120" show-overflow-tooltip/>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center"/>
-        <el-table-column :label="T('CloseTime')" prop="close_time" align="center"/>
-        <el-table-column :label="T('Actions')" align="center" width="150">
+        <el-table-column :label="`${T('Ip')} / ${T('Type')}`" min-width="150">
           <template #default="{row}">
-            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span>{{ row.ip || '—' }}</span>
+              <el-tag v-if="row.type === 1" type="warning" size="small">{{ T('File') }}</el-tag>
+              <el-tag v-else size="small">{{ T('Common') }}</el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="created_at" :label="T('CreatedAt')" min-width="155"/>
+        <el-table-column :label="T('Actions')" align="center" width="165">
+          <template #default="{row}">
+            <el-button size="small" @click="showDetail(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
+            <el-button size="small" type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -55,6 +68,7 @@
   import { onActivated, onMounted, ref, watch } from 'vue'
   import { useRepositories } from '@/views/audit/reponsitories'
   import { T } from '@/utils/i18n'
+  import { showDetailModal } from '@/utils/peerDetailModal'
 
   const {
     listRes,
@@ -65,6 +79,25 @@
     batchdel,
     toExport,
   } = useRepositories()
+
+  const showDetail = (row) => {
+    showDetailModal({
+      title: `${T('AuditConnLog')} #${row.id}`,
+      fields: [
+        ['ID', row.id],
+        [T('Peer'), `${row.peer_id || '—'}${row.peer_hostname ? ` (${row.peer_hostname})` : ''}`],
+        [T('Owner'), row.peer_username || '—'],
+        [T('FromPeer'), `${row.from_peer || row.from_inferred_peer_id || '—'}${row.from_inferred ? ' (~IP)' : ''}`],
+        [T('FromName'), `${row.from_hostname || row.from_name || '—'}${row.from_username ? ` (${row.from_username})` : ''}`],
+        [T('Ip'), row.ip || '—'],
+        [T('Type'), row.type === 1 ? T('File') : T('Common')],
+        ['UUID', row.uuid || '—'],
+        ['Session ID', row.session_id || '—'],
+        [T('CreatedAt'), row.created_at || '—'],
+        [T('CloseTime'), row.close_time || '—'],
+      ],
+    })
+  }
 
   onMounted(getList)
   onActivated(getList)

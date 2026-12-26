@@ -19,6 +19,13 @@ type AuditConn struct {
 	CloseTime int64  `json:"close_time" gorm:"default:0;not null;"`
 	Guid      string `json:"guid" gorm:"default:'';not null;index"`
 	Note      string `json:"note" gorm:"default:'';not null;"`
+	// Enriched display fields populated by service.EnrichAuditConns (not stored in DB).
+	PeerHostname       string `json:"peer_hostname,omitempty" gorm:"-"`
+	PeerUsername       string `json:"peer_username,omitempty" gorm:"-"`
+	FromHostname       string `json:"from_hostname,omitempty" gorm:"-"`
+	FromUsername       string `json:"from_username,omitempty" gorm:"-"`
+	FromInferred       bool   `json:"from_inferred,omitempty" gorm:"-"`
+	FromInferredPeerId string `json:"from_inferred_peer_id,omitempty" gorm:"-"`
 	TimeModel
 }
 

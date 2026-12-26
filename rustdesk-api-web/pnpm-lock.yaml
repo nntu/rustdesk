@@ -44,6 +44,9 @@ importers:
       protobufjs:
         specifier: ^8.8.1
         version: 8.8.1
+      sweetalert2:
+        specifier: ^11.26.29
+        version: 11.26.29
       vue:
         specifier: ^3.5.40
         version: 3.5.42
@@ -1483,6 +1486,9 @@ packages:
     resolution: {integrity: sha512-MpUEN2OodtUzxvKQl72cUF7RQ5EiHsGvSsVG0ia9c5RbWGL2CI4C7EpPS8UTBIplnlzZiNuV56w+FuNxy3ty2Q==}
     engines: {node: '>=10'}
 
+  sweetalert2@11.26.29:
+    resolution: {integrity: sha512-1WXnEPNP+W0JE4n0S+fHXVlrVvudyF+SqfBCHP8x8gSsjWaaM+CsvTvRN0QrULZeznOUZC+34SEIq9bMli8F7g==}
+
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
@@ -2771,6 +2777,8 @@ snapshots:
   supports-color@8.1.1:
     dependencies:
       has-flag: 4.0.0
+
+  sweetalert2@11.26.29: {}
 
   tailwindcss@4.3.3: {}
 

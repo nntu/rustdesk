@@ -464,7 +464,7 @@
     "One": "To Local"
   },
   "AddressBookName": {
-    "One": "Address Book Name"
+    "One": "Address Book Scope"
   },
   "AddRule": {
     "One": "Add Rule"
@@ -488,16 +488,22 @@
     "One": "Share To"
   },
   "MyAddressBook": {
-    "One": "My Address Book"
+    "One": "Personal (Private)"
   },
   "AddressBook": {
     "One": "Address Book"
   },
   "AddressBookNameManage": {
-    "One": "Address Book Names"
+    "One": "Shared Address Books"
   },
   "MyAddressBookTips": {
-    "One": "\"My Address Book\" is the default of the system, cannot be modified or deleted"
+    "One": "\"Personal (Private)\" is each user's default private book (stores auto-login hash) and cannot be edited or deleted"
+  },
+  "PersonalBookBadge": {
+    "One": "Personal"
+  },
+  "SharedBookBadge": {
+    "One": "Shared"
   },
   "LastOnlineIp": {
     "One": "Last Online Ip"

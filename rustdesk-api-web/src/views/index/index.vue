@@ -142,12 +142,27 @@
       </template>
       <el-empty v-if="!data?.active_list?.length" :description="T('NoActiveConnections')" :image-size="48" />
       <el-table v-else :data="data.active_list" size="small" stripe>
-        <el-table-column :label="T('Source')" min-width="150">
-          <template #default="{ row }">{{ row.from_name || row.from_peer || '—' }}</template>
+        <el-table-column :label="T('Source')" min-width="180">
+          <template #default="{ row }">
+            <div class="conn-peer">
+              <span class="conn-name">
+                {{ formatConnSource(row).title }}
+                <el-tag v-if="row.from_inferred" size="small" type="info" style="margin-left:4px;">~IP</el-tag>
+              </span>
+              <span v-if="formatConnSource(row).sub" class="conn-sub">{{ formatConnSource(row).sub }}</span>
+            </div>
+          </template>
         </el-table-column>
-        <el-table-column prop="peer_id" :label="T('Target')" min-width="130" />
+        <el-table-column :label="T('Target')" min-width="170">
+          <template #default="{ row }">
+            <div class="conn-peer">
+              <span class="conn-name">{{ formatConnTarget(row).title }}</span>
+              <span class="conn-sub">{{ formatConnTarget(row).sub }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="ip" label="IP" min-width="120" />
-        <el-table-column :label="T('StartedAt')" min-width="160">
+        <el-table-column :label="T('StartedAt')" min-width="155">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
       </el-table>
@@ -163,10 +178,25 @@
       </template>
       <el-empty v-if="!data?.recent_list?.length" :description="T('NoData')" :image-size="48" />
       <el-table v-else :data="data.recent_list" size="small" stripe>
-        <el-table-column :label="T('Source')" min-width="150">
-          <template #default="{ row }">{{ row.from_name || row.from_peer || '—' }}</template>
+        <el-table-column :label="T('Source')" min-width="180">
+          <template #default="{ row }">
+            <div class="conn-peer">
+              <span class="conn-name">
+                {{ formatConnSource(row).title }}
+                <el-tag v-if="row.from_inferred" size="small" type="info" style="margin-left:4px;">~IP</el-tag>
+              </span>
+              <span v-if="formatConnSource(row).sub" class="conn-sub">{{ formatConnSource(row).sub }}</span>
+            </div>
+          </template>
         </el-table-column>
-        <el-table-column prop="peer_id" :label="T('Target')" min-width="130" />
+        <el-table-column :label="T('Target')" min-width="170">
+          <template #default="{ row }">
+            <div class="conn-peer">
+              <span class="conn-name">{{ formatConnTarget(row).title }}</span>
+              <span class="conn-sub">{{ formatConnTarget(row).sub }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="action" :label="T('Status')" width="100">
           <template #default="{ row }">
             <el-tag :type="row.close_time === 0 && row.action === 'new' ? 'success' : 'info'" size="small">
@@ -174,7 +204,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="T('Time')" min-width="160">
+        <el-table-column :label="T('Time')" min-width="155">
           <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
         </el-table-column>
       </el-table>
@@ -238,6 +268,31 @@ function formatTime(val) {
   if (!val) return '—';
   const d = new Date(val);
   return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString();
+}
+
+function formatConnSource(row) {
+  const host = row.from_hostname || row.from_name;
+  const user = row.from_username;
+  const id = row.from_peer || row.from_inferred_peer_id;
+  if (host) {
+    const title = user ? `${host} (${user})` : host;
+    const sub = id ? `ID: ${id}` : '';
+    return { title, sub };
+  }
+  if (id) {
+    return { title: id, sub: user || '' };
+  }
+  return { title: row.ip || '—', sub: '' };
+}
+
+function formatConnTarget(row) {
+  const host = row.peer_hostname;
+  const user = row.peer_username;
+  if (host) {
+    const title = user ? `${host} (${user})` : host;
+    return { title, sub: `ID: ${row.peer_id}` };
+  }
+  return { title: row.peer_id || '—', sub: user || '' };
 }
 
 onMounted(() => {
@@ -426,5 +481,23 @@ onUnmounted(() => {
   color: var(--el-text-color-secondary);
   display: flex;
   gap: 8px;
+}
+
+.conn-peer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.conn-name {
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+}
+
+.conn-sub {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

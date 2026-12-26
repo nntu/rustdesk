@@ -17,56 +17,42 @@
     </el-card>
     <el-card class="list-body" shadow="hover">
       <el-table :data="listRes.list" v-loading="listRes.loading" border max-height="750" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" align="center" width="50"/>
-        <el-table-column prop="id" label="ID" align="center" width="100"/>
-        <el-table-column :label="T('Peer')" prop="peer_id" align="center" width="120"/>
-        <el-table-column :label="T('FromPeer')" prop="from_peer" align="center" width="120"/>
-        <el-table-column :label="T('FromName')" prop="from_name" align="center" width="120"/>
-        <el-table-column :label="T('Ip')" prop="ip" align="center" width="120"/>
-        <el-table-column prop="type" :label="T('Type')" align="center" width="200">
+        <el-table-column type="selection" align="center" width="44"/>
+        <el-table-column prop="id" label="ID" align="center" width="75"/>
+        <el-table-column prop="type" :label="T('Type')" min-width="210">
           <template #default="{row}">
-            <el-tag v-if="row.type === 1" type="warning"> {{ T('ToRemote') }}:
-              <el-icon>
-                <Right/>
-              </el-icon>
-              {{ row.peer_id }}
-            </el-tag>
-            <el-tag v-else>{{ T('ToLocal') }}:
-              <el-icon>
-                <Right/>
-              </el-icon>
-              {{ row.from_peer }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="num" :label="T('Num')" align="center" width="100"/>
-        <el-table-column :label="T('FileInfo')" align="center" width="300">
-          <template #default="{row}">
-            <template v-if="!row.is_file">
-              <el-table size="small" :data="row.info?.files?.filter((v,k) => k<showDirFileNum)" fit>
-                <el-table-column prop="0" :label="T('FileName')" align="center" width="150" show-overflow-tooltip></el-table-column>
-                <el-table-column prop="1" :label="T('Size')" align="center">
-                  <template #default="{row:_row}">
-                    {{ sizeFormat(_row[1]) }}
-                  </template>
-                </el-table-column>
-              </el-table>
-              <el-button size="small" v-if="row.info.files.length>showDirFileNum" style="width: 100%;margin-top: 5px" type="primary" @click="showAllFile(row.info.files)">
-                {{ T('More') }}({{ row.info.files.length - showDirFileNum }})
-              </el-button>
-            </template>
-            <div v-else>
-              {{ sizeFormat(row.info.files[0][1]) }}
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              <el-tag v-if="row.type === 1" type="warning" size="small">
+                {{ T('ToRemote') }}: {{ row.from_peer }} → {{ row.peer_id }}
+              </el-tag>
+              <el-tag v-else size="small">
+                {{ T('ToLocal') }}: {{ row.peer_id }} → {{ row.from_peer }}
+              </el-tag>
+              <span style="font-size:12px;color:var(--el-text-color-secondary);">{{ row.from_name || '—' }} · {{ row.ip || '—' }}</span>
             </div>
-
           </template>
         </el-table-column>
-        <el-table-column prop="path" :label="T('Path')" align="center" width="150" show-overflow-tooltip/>
-        <el-table-column prop="uuid" label="uuid" align="center" width="120" show-overflow-tooltip/>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" min-width="120"/>
-        <el-table-column :label="T('Actions')" align="center" width="150" fixed="right">
+        <el-table-column :label="T('FileInfo')" min-width="220" show-overflow-tooltip>
           <template #default="{row}">
-            <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
+            <div style="display:flex;flex-direction:column;gap:2px;">
+              <span>{{ row.path || '—' }}</span>
+              <span style="font-size:12px;color:var(--el-text-color-secondary);">
+                {{ row.num }} {{ T('Num') }} ·
+                <template v-if="row.info?.files?.length">
+                  {{ sizeFormat(row.info.files[0][1]) }}
+                  <el-link v-if="row.info.files.length > 1" type="primary" :underline="false" style="font-size:12px;margin-left:4px;" @click="showAllFile(row.info.files)">
+                    (+{{ row.info.files.length - 1 }})
+                  </el-link>
+                </template>
+              </span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="created_at" :label="T('CreatedAt')" min-width="155"/>
+        <el-table-column :label="T('Actions')" align="center" width="165">
+          <template #default="{row}">
+            <el-button size="small" @click="showDetail(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
+            <el-button size="small" type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -100,7 +86,24 @@
   import { useFileRepositories } from '@/views/audit/reponsitories'
   import { T } from '@/utils/i18n'
   import { sizeFormat } from '@/utils/file'
-  import { Right } from '@element-plus/icons-vue'
+  import { showDetailModal } from '@/utils/peerDetailModal'
+
+  const showDetail = (row) => {
+    showDetailModal({
+      title: `${T('AuditFileLog')} #${row.id}`,
+      fields: [
+        ['ID', row.id],
+        [T('Peer'), row.peer_id || '—'],
+        [T('FromPeer'), row.from_peer || '—'],
+        [T('FromName'), row.from_name || '—'],
+        [T('Ip'), row.ip || '—'],
+        [T('Num'), row.num ?? 0],
+        [T('Path'), row.path || '—'],
+        ['UUID', row.uuid || '—'],
+        [T('CreatedAt'), row.created_at || '—'],
+      ],
+    })
+  }
 
   const showDirFileNum = 3
   const {

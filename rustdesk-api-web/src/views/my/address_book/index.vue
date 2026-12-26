@@ -26,38 +26,44 @@
     </el-card>
     <el-card class="list-body" shadow="hover">
       <el-table :data="listRes.list" v-loading="listRes.loading" border @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="50" align="center"></el-table-column>
-        <el-table-column prop="id" label="ID" align="center" width="200">
+        <el-table-column type="selection" width="44" align="center"></el-table-column>
+        <el-table-column prop="id" label="ID" min-width="155">
           <template #default="{row}">
-            <div>
-              <PlatformIcons :name="platformList.find(p=>p.label===row.platform)?.icon" style="width: 20px;height: 20px;display: inline-block" color="var(--basicBlack)"/>
-              {{ row.id }}
-              <el-icon @click="handleClipboard(row.id, $event)">
-                <CopyDocument/>
-              </el-icon>
+            <div style="display:flex;flex-direction:column;gap:2px;line-height:1.3;">
+              <div style="display:inline-flex;align-items:center;gap:4px;">
+                <PlatformIcons :name="platformList.find(p=>p.label===row.platform)?.icon" style="width:16px;height:16px;display:inline-block" color="var(--basicBlack)"/>
+                <span style="font-weight:500;">{{ row.id }}</span>
+                <el-icon style="cursor:pointer" @click="handleClipboard(row.id, $event)"><CopyDocument/></el-icon>
+              </div>
+              <span v-if="row.alias" style="font-size:12px;color:var(--el-text-color-secondary);">{{ row.alias }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="collection_id" :label="T('AddressBookName')" align="center" width="150">
+        <el-table-column prop="collection_id" :label="T('AddressBookName')" min-width="165">
           <template #default="{row}">
-            <span v-if="row.collection_id === 0">{{ T('MyAddressBook') }}</span>
-            <span v-else>{{ collectionListRes.list.find(c => c.id === row.collection_id)?.name }}</span>
+            <el-tag v-if="row.collection_id === 0" type="info" size="small">{{ T('PersonalBookBadge') }}</el-tag>
+            <template v-else>
+              <el-tag type="success" size="small">{{ T('SharedBookBadge') }}</el-tag>
+              <span style="margin-left: 6px">{{ collectionListRes.list.find(c => c.id === row.collection_id)?.name }}</span>
+            </template>
           </template>
         </el-table-column>
-        <el-table-column prop="username" :label="T('Username')" align="center" width="150"/>
-        <el-table-column prop="hostname" :label="T('Hostname')" align="center" width="150"/>
-        <!--        <el-table-column prop="platform" :label="T('Platform')" align="center" width="120"/>-->
-        <el-table-column prop="tags" :label="T('Tags')" align="center"/>
-        <!--        <el-table-column prop="created_at" label="creation time" align="center"/>-->
-        <!--        <el-table-column prop="updated_at" label="Update time" align="center"/>-->
-        <el-table-column prop="alias" :label="T('Alias')" align="center" width="150"/>
-        <el-table-column prop="peer.version" :label="T('Version')" align="center" width="100"/>
-        <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="175" fixed="right">
+        <el-table-column :label="`${T('Hostname')} / ${T('Username')}`" min-width="155" show-overflow-tooltip>
+          <template #default="{row}">
+            <div style="display:flex;flex-direction:column;gap:2px;line-height:1.3;">
+              <span style="font-weight:500;">{{ row.hostname || '—' }}</span>
+              <span style="font-size:12px;color:var(--el-text-color-secondary);">{{ row.username || '—' }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="tags" :label="T('Tags')" min-width="115" show-overflow-tooltip/>
+        <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="215">
           <template #default="{row}">
             <div style="display:inline-flex;align-items:center;gap:6px;">
               <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+              <el-button size="small" @click="showDetail(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
               <el-dropdown trigger="click">
-                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <el-button size="small">▾</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
@@ -202,6 +208,26 @@
   import { CopyDocument } from '@element-plus/icons-vue'
   import PlatformIcons from '@/components/icons/platform.vue'
   import { showRemotePasswordDialog, decodeRemotePassword } from '@/utils/remotePassword'
+  import { showDetailModal } from '@/utils/peerDetailModal'
+
+  const showDetail = (row) => {
+    const colName = row.collection_id === 0
+      ? T('MyAddressBook')
+      : (collectionListRes.list.find(c => c.id === row.collection_id)?.name || '—')
+    showDetailModal({
+      title: `${T('AddressBook')} · ${row.id}`,
+      fields: [
+        ['ID', row.id],
+        [T('Alias'), row.alias || '—'],
+        [T('AddressBookName'), colName],
+        [T('Hostname'), row.hostname || '—'],
+        [T('Username'), row.username || '—'],
+        [T('Platform'), row.platform || '—'],
+        [T('Version'), row.peer?.version || '—'],
+        [T('Tags'), Array.isArray(row.tags) ? row.tags.join(', ') : (row.tags || '—')],
+      ],
+    })
+  }
 
   const appStore = useAppStore()
   const {

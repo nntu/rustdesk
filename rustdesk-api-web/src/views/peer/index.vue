@@ -122,8 +122,9 @@
           <template #default="{row}">
             <div style="display:inline-flex;align-items:center;gap:6px;">
               <el-button size="small" type="success" @click="connectByClient(row.id)">{{ T('Link') }}</el-button>
+              <el-button size="small" @click="showDetail(row)">{{ T('Details') || 'Chi tiết' }}</el-button>
               <el-dropdown trigger="click">
-                <el-button size="small">{{ T('More') || 'Thêm' }} ▾</el-button>
+                <el-button size="small">▾</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-if="appStore.setting.appConfig.web_client" @click="toWebClientLink(row)">Web Client</el-dropdown-item>
@@ -302,6 +303,7 @@
   import { ArrowDown, ArrowUp, CopyDocument, Setting } from '@element-plus/icons-vue'
   import { handleClipboard } from '@/utils/clipboard'
   import { batchCreateFromPeers } from '@/api/address_book'
+  import { showPeerDetailModal } from '@/utils/peerDetailModal'
 
   const passwordFormVisible = ref(false)
   const passwordSubmitting = ref(false)
@@ -466,6 +468,13 @@
     }
   }
 
+  const showDetail = (row) => {
+    showPeerDetailModal(row, {
+      onConnect: connectByClient,
+      isOnline: Boolean(row.hbbs_online || timeDis(row.last_online_time) < 60),
+    })
+  }
+
   const timeDis = (time) => {
     let now = new Date().getTime()
     let after = new Date(time * 1000).getTime()
@@ -627,26 +636,26 @@
   const columnSettingVisible = ref(false)
   const allColumns = ref([
     { name: 'id', visible: true, label: 'Id' },
-    { name: 'cpu', visible: true, label: 'Cpu' },
+    { name: 'cpu', visible: false, label: 'Cpu' },
     { name: 'hostname', visible: true, label: 'Hostname' },
-    { name: 'memory', visible: true, label: 'Memory' },
+    { name: 'memory', visible: false, label: 'Memory' },
     { name: 'os', visible: true, label: 'Os' },
     { name: 'last_online_time', visible: true, label: 'LastOnlineTime' },
     { name: 'last_online_ip', visible: true, label: 'LastOnlineIp' },
     { name: 'username', visible: true, label: 'Username' },
-    { name: 'group_id', visible: true, label: 'Group' },
-    { name: 'uuid', visible: true, label: 'Uuid' },
-    { name: 'version', visible: true, label: 'Version' },
-    { name: 'alias', visible: true, label: 'Alias' },
-    { name: 'created_at', visible: true, label: 'CreatedAt' },
-    { name: 'updated_at', visible: true, label: 'UpdatedAt' },
+    { name: 'group_id', visible: false, label: 'Group' },
+    { name: 'uuid', visible: false, label: 'Uuid' },
+    { name: 'version', visible: false, label: 'Version' },
+    { name: 'alias', visible: false, label: 'Alias' },
+    { name: 'created_at', visible: false, label: 'CreatedAt' },
+    { name: 'updated_at', visible: false, label: 'UpdatedAt' },
   ])
-  const visibleColumns = ref(JSON.parse(localStorage.getItem('peer_visible_columns')) || allColumns.value)
+  const visibleColumns = ref(JSON.parse(localStorage.getItem('peer_visible_columns_v2')) || allColumns.value)
   const showColumnSetting = () => {
     columnSettingVisible.value = true
   }
   const saveColumnSetting = () => {
-    localStorage.setItem('peer_visible_columns', JSON.stringify(visibleColumns.value))
+    localStorage.setItem('peer_visible_columns_v2', JSON.stringify(visibleColumns.value))
     ElMessage.success(T('OperationSuccess'))
     columnSettingVisible.value = false
   }
