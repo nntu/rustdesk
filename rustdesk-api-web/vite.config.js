@@ -13,7 +13,7 @@ for (const k in envConfig) {
 }
 
 let alias = {
-  '@': path.resolve(__dirname, './src'),
+  '@': path.resolve(import.meta.dirname, './src'),
   'vue$': 'vue/dist/vue.runtime.esm-bundler.js',
 }
 
@@ -38,6 +38,7 @@ const conf = {
     sourcemap: false, // Whether to output soucemap.json
     emptyOutDir: true,
     outDir: 'dist', // output directory
+    chunkSizeWarningLimit: 1100,
     rollupOptions: {
       output: {
         manualChunks (id) {
@@ -52,12 +53,14 @@ const conf = {
               case 'vue-router':
               case 'pinia':
                 return '_vue-core'
+              case '@element-plus':
+                return '_ep-icons'
               case 'axios':
               case 'protobufjs':
               case 'marked':
               case 'lodash-es':
+              case 'sweetalert2':
               case 'element-plus':
-              case '@element-plus':
                 return '_' + pkgName
               default:
                 return '__vendor'
