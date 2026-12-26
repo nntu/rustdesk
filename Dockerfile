@@ -6,11 +6,8 @@
 FROM node:24-alpine AS frontend-builder
 WORKDIR /frontend
 
-# Install true standalone pnpm (no npm/corepack)
-ENV PNPM_HOME="/root/.local/share/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN apk add --no-cache libstdc++ && \
-    wget -qO- https://get.pnpm.io/install.sh | ENV="/root/.shrc" SHELL="/bin/sh" PNPM_VERSION="12.30.1" sh -
+# Install standalone pnpm executable (@pnpm/exe)
+RUN npm install -g @pnpm/exe@12.30.1 && pnpm --version
 
 COPY ./rustdesk-api-web/package.json ./rustdesk-api-web/pnpm-lock.yaml ./rustdesk-api-web/pnpm-workspace.yaml ./rustdesk-api-web/.npmrc ./
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
