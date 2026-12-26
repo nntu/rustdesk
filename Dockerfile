@@ -6,12 +6,15 @@
 FROM node:24-alpine AS frontend-builder
 WORKDIR /frontend
 
-# Install standalone pnpm v12 (no corepack)
-RUN npm install -g pnpm@12
+# Install true standalone pnpm (no npm/corepack)
+ENV PNPM_HOME="/root/.local/share/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN apk add --no-cache libstdc++ && \
+    wget -qO- https://get.pnpm.io/install.sh | ENV="/root/.shrc" SHELL="/bin/sh" PNPM_VERSION="12.30.1" sh -
 
 COPY ./rustdesk-api-web/package.json ./rustdesk-api-web/pnpm-lock.yaml ./rustdesk-api-web/pnpm-workspace.yaml ./rustdesk-api-web/.npmrc ./
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --ignore-scripts
+    pnpm install --frozen-lockfile --ignore-scripts
 
 COPY ./rustdesk-api-web/ ./
 RUN pnpm run build
