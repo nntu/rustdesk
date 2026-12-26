@@ -209,6 +209,9 @@ func AuditBind(rg *gin.RouterGroup) {
 	afR.GET("/list", cont.FileList)
 	afR.POST("/delete", cont.FileDelete)
 	afR.POST("/batchDelete", cont.BatchFileDelete)
+	aaCont := &admin.AdminAudit{}
+	aaR := rg.Group("/admin_audit").Use(middleware.AdminPrivilege())
+	aaR.GET("/list", aaCont.List)
 }
 func AddressBookCollectionBind(rg *gin.RouterGroup) {
 	aR := rg.Group("/address_book_collection").Use(middleware.AdminPrivilege())

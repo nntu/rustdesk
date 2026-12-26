@@ -131,6 +131,8 @@ func (r *Rustdesk) SendCmd(c *gin.Context) {
 	}
 
 	res, err := service.AllService.SendCmd(port, rc.Cmd, rc.Option)
+	actor := service.AllService.CurUser(c)
+	service.AllService.AdminAuditService.Record(actor, c.ClientIP(), "server.send_cmd", rc.Target, rc.Cmd, rc.Option)
 	if err != nil {
 		response.Fail(c, 101, err.Error())
 		return

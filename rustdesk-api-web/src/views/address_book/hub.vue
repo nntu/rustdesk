@@ -4,13 +4,13 @@
       <AddressBookList />
     </el-tab-pane>
     <el-tab-pane :label="T('AddressBookNameManage')" name="collections" lazy>
-      <AddressBookCollection />
+      <AddressBookCollection scope="admin" />
     </el-tab-pane>
     <el-tab-pane :label="T('TagsManage')" name="tags" lazy>
-      <TagList />
+      <TagList scope="admin" />
     </el-tab-pane>
     <el-tab-pane :label="T('ShareRecord')" name="shares" lazy>
-      <ShareRecordList />
+      <ShareRecordList scope="admin" />
     </el-tab-pane>
   </el-tabs>
 </template>

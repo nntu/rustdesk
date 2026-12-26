@@ -294,6 +294,8 @@ func (ct *Peer) Kick(c *gin.Context) {
 	res, err := service.AllService.SendCmd(port, "kick", f.Id)
 	service.KickPeer(f.Id)
 	service.AllService.ServerCmdService.InvalidateOnlinePeerCache()
+	actor := service.AllService.CurUser(c)
+	service.AllService.AdminAuditService.Record(actor, c.ClientIP(), "peer.kick", "peer", f.Id, "")
 	if err != nil {
 		response.Success(c, gin.H{"kicked": "", "heartbeat_queued": true, "hbbs_error": err.Error()})
 		return

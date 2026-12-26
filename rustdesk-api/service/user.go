@@ -2,6 +2,7 @@ package service
 
 import (
 	crand "crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"math/rand"
@@ -72,11 +73,17 @@ func (us *UserService) InfoByUsernamePassword(username, password string) *model.
 	return u
 }
 
-// InfoByAccesstoken gets user information based on accesstoken
+// HashToken returns a deterministic sha256 digest for storing access tokens at rest.
+func HashToken(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+// InfoByAccessToken gets user information based on accesstoken
 func (us *UserService) InfoByAccessToken(token string) (*model.User, *model.UserToken) {
 	u := &model.User{}
 	ut := &model.UserToken{}
-	DB.Where("token = ?", token).First(ut)
+	DB.Where("token = ? OR token = ?", HashToken(token), token).First(ut)
 	if ut.Id == 0 {
 		return u, ut
 	}
@@ -89,8 +96,13 @@ func (us *UserService) InfoByAccessToken(token string) (*model.User, *model.User
 
 // GenerateToken Generate token
 func (us *UserService) GenerateToken(u *model.User) string {
-	if len(Jwt.Key) > 0 {
-		return Jwt.GenerateToken(u.Id)
+	return us.GenerateTokenWithExpire(u, Jwt.TokenExpireDuration)
+}
+
+// GenerateTokenWithExpire generates a token with an explicit expiration duration when JWT is enabled.
+func (us *UserService) GenerateTokenWithExpire(u *model.User, expire time.Duration) string {
+	if Jwt != nil && len(Jwt.Key) > 0 {
+		return Jwt.GenerateTokenWithExpire(u.Id, expire)
 	}
 	buf := make([]byte, 32)
 	if _, err := crand.Read(buf); err == nil {
@@ -99,17 +111,35 @@ func (us *UserService) GenerateToken(u *model.User) string {
 	return utils.Md5(u.Username + time.Now().String())
 }
 
+func (us *UserService) webTokenExpireDuration() time.Duration {
+	if Config != nil && Config.App.WebTokenExpire > 0 {
+		return Config.App.WebTokenExpire
+	}
+	return 24 * time.Hour
+}
+
 // Login Login
 func (us *UserService) Login(u *model.User, llog *model.LoginLog) *model.UserToken {
-	token := us.GenerateToken(u)
+	var token string
+	var expiredAt int64
+	if llog != nil && llog.Client == model.LoginLogClientWebAdmin {
+		webExp := us.webTokenExpireDuration()
+		token = us.GenerateTokenWithExpire(u, webExp)
+		expiredAt = time.Now().Add(webExp).Unix()
+	} else {
+		token = us.GenerateToken(u)
+		expiredAt = us.UserTokenExpireTimestamp()
+	}
 	ut := &model.UserToken{
 		UserId:     u.Id,
-		Token:      token,
+		Token:      HashToken(token),
 		DeviceUuid: llog.Uuid,
 		DeviceId:   llog.DeviceId,
-		ExpiredAt:  us.UserTokenExpireTimestamp(),
+		ExpiredAt:  expiredAt,
 	}
 	DB.Create(ut)
+	// Return the raw token in memory to the login caller while DB only holds the sha256 hash.
+	ut.Token = token
 	llog.UserTokenId = ut.Id
 	DB.Create(llog)
 	if llog.Uuid != "" {
@@ -192,7 +222,7 @@ func (us *UserService) Create(u *model.User) error {
 // GetUuidByToken gets uuid based on token and user
 func (us *UserService) GetUuidByToken(u *model.User, token string) string {
 	ut := &model.UserToken{}
-	err := DB.Where("user_id = ? and token = ?", u.Id, token).First(ut).Error
+	err := DB.Where("user_id = ? AND (token = ? OR token = ?)", u.Id, HashToken(token), token).First(ut).Error
 	if err != nil {
 		return ""
 	}
@@ -202,7 +232,7 @@ func (us *UserService) GetUuidByToken(u *model.User, token string) string {
 // Logout -> delete token, unbind uuid
 func (us *UserService) Logout(u *model.User, token string) error {
 	uuid := us.GetUuidByToken(u, token)
-	err := DB.Where("user_id = ? and token = ?", u.Id, token).Delete(&model.UserToken{}).Error
+	err := DB.Where("user_id = ? AND (token = ? OR token = ?)", u.Id, HashToken(token), token).Delete(&model.UserToken{}).Error
 	if err != nil {
 		return err
 	}
@@ -504,11 +534,14 @@ func (us *UserService) AutoRefreshAccessToken(ut *model.UserToken) {
 	if ut == nil || ut.ExpiredAt == 0 {
 		return
 	}
-	if Config.App.TokenExpire > 0 {
-		halfLifeSeconds := int64(Config.App.TokenExpire.Seconds() / 2)
-		if ut.ExpiredAt-time.Now().Unix() < halfLifeSeconds {
-			us.RefreshAccessToken(ut)
-		}
+	exp := us.webTokenExpireDuration()
+	if Config != nil && Config.App.TokenExpire > 0 {
+		exp = Config.App.TokenExpire
+	}
+	halfLifeSeconds := int64(exp.Seconds() / 2)
+	if ut.ExpiredAt-time.Now().Unix() < halfLifeSeconds {
+		ut.ExpiredAt = time.Now().Add(exp).Unix()
+		DB.Model(ut).Update("expired_at", ut.ExpiredAt)
 	}
 }
 

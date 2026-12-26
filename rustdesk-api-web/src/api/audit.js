@@ -45,3 +45,10 @@ export function fileBatchDelete(data) {
     data,
   });
 }
+
+export function adminAuditList(params) {
+  return request({
+    url: '/admin_audit/list',
+    params,
+  });
+}

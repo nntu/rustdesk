@@ -24,6 +24,10 @@ func NewJwt(key string, tokenExpireDuration time.Duration) *Jwt {
 }
 
 func (s *Jwt) GenerateToken(userId uint) string {
+	return s.GenerateTokenWithExpire(userId, s.TokenExpireDuration)
+}
+
+func (s *Jwt) GenerateTokenWithExpire(userId uint, expireDuration time.Duration) string {
 	if len(s.Key) == 0 {
 		fmt.Println("jwt key is nil")
 		return ""
@@ -31,9 +35,9 @@ func (s *Jwt) GenerateToken(userId uint) string {
 	claims := UserClaims{
 		UserId: userId,
 	}
-	if s.TokenExpireDuration > 0 {
+	if expireDuration > 0 {
 		claims.RegisteredClaims = jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.TokenExpireDuration)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(expireDuration)),
 		}
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

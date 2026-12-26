@@ -15,7 +15,7 @@ type IdModel struct {
 	Id uint `gorm:"primaryKey" json:"id"`
 }
 type TimeModel struct {
-	CreatedAt custom_types.AutoTime `json:"created_at" gorm:"type:timestamp;"`
+	CreatedAt custom_types.AutoTime `json:"created_at" gorm:"type:timestamp;index"`
 	UpdatedAt custom_types.AutoTime `json:"updated_at" gorm:"type:timestamp;"`
 }
 

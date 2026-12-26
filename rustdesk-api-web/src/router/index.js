@@ -76,14 +76,14 @@ export const asyncRoutes = [
       {
         path: '/my/address_book_collection',
         name: 'MyAddressBookCollection',
-        meta: { title: 'AddressBookName', icon: 'Collection' },
-        component: () => import('@/views/my/address_book/collection.vue'),
+        meta: { title: 'AddressBookName', icon: 'Collection', scope: 'my' },
+        component: () => import('@/views/address_book/collection.vue'),
       },
       {
         path: '/my/tag',
         name: 'MyTagList',
-        meta: { title: 'Tags', icon: 'CollectionTag' },
-        component: () => import('@/views/my/tag/index.vue'),
+        meta: { title: 'Tags', icon: 'CollectionTag', scope: 'my' },
+        component: () => import('@/views/tag/index.vue'),
       },
       {
         path: '/my/client_config',
@@ -94,14 +94,14 @@ export const asyncRoutes = [
       {
         path: '/my/shareRecord',
         name: 'MyShareRecordList',
-        meta: { title: 'ShareRecord', icon: 'Share' },
-        component: () => import('@/views/my/share_record/index.vue'),
+        meta: { title: 'ShareRecord', icon: 'Share', scope: 'my' },
+        component: () => import('@/views/share_record/index.vue'),
       },
       {
         path: '/my/loginLog',
         name: 'MyLoginLog',
-        meta: { title: 'LoginLog', icon: 'Clock' },
-        component: () => import('@/views/my/login_log/index.vue'),
+        meta: { title: 'LoginLog', icon: 'Clock', scope: 'my' },
+        component: () => import('@/views/login/log.vue'),
       },
     ],
   },

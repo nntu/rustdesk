@@ -2,14 +2,14 @@
   <div>
     <el-card class="list-query" shadow="hover">
       <el-form inline label-width="80px">
-        <el-form-item :label="T('Owner')">
+        <el-form-item v-if="isAdmin" :label="T('Owner')">
           <el-select v-model="listQuery.user_id" clearable>
             <el-option
-                v-for="item in allUsers"
-                :key="item.id"
-                :label="item.username"
-                :value="item.id"
-            ></el-option>
+              v-for="item in allUsers"
+              :key="item.id"
+              :label="item.username"
+              :value="item.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -20,17 +20,18 @@
     </el-card>
     <el-card class="list-body" shadow="hover">
       <el-table :data="listRes.list" v-loading="listRes.loading" border>
-        <el-table-column prop="id" label="ID" align="center"/>
-        <el-table-column prop="user_id" :label="T('Owner')" align="center">
-          <template #default="{row}">
-            <span v-if="row.user_id"> <el-tag>{{ allUsers?.find(u => u.id === row.user_id)?.username }}</el-tag> </span>
+        <el-table-column v-if="isAdmin" prop="id" label="ID" align="center" />
+        <el-table-column v-if="isAdmin" prop="user_id" :label="T('Owner')" align="center">
+          <template #default="{ row }">
+            <span v-if="row.user_id">
+              <el-tag>{{ allUsers?.find((u) => u.id === row.user_id)?.username }}</el-tag>
+            </span>
           </template>
         </el-table-column>
-        <el-table-column prop="name" :label="T('AddressBook')" align="center"/>
-        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center"/>
-        <!--        <el-table-column prop="updated_at" label="Update time" align="center"/>-->
+        <el-table-column prop="name" :label="T('AddressBook')" align="center" />
+        <el-table-column prop="created_at" :label="T('CreatedAt')" align="center" />
         <el-table-column :label="T('Actions')" align="center" class-name="table-actions" width="600" fixed="right">
-          <template #default="{row}">
+          <template #default="{ row }">
             <el-button type="primary" @click="showRules(row)">{{ T('ShareRules') }}</el-button>
             <el-button @click="toEdit(row)">{{ T('Edit') }}</el-button>
             <el-button type="danger" @click="del(row)">{{ T('Delete') }}</el-button>
@@ -39,28 +40,29 @@
       </el-table>
     </el-card>
     <el-card class="list-page" shadow="hover">
-      <el-pagination background
-                     layout="prev, pager, next, sizes, jumper"
-                     :page-sizes="[10,20,50,100]"
-                     v-model:page-size="listQuery.page_size"
-                     v-model:current-page="listQuery.page"
-                     :total="listRes.total">
-      </el-pagination>
+      <el-pagination
+        background
+        layout="prev, pager, next, sizes, jumper"
+        :page-sizes="[10, 20, 50, 100]"
+        v-model:page-size="listQuery.page_size"
+        v-model:current-page="listQuery.page"
+        :total="listRes.total"
+      />
     </el-card>
-    <el-dialog v-model="formVisible" width="800" :title="!formData.id?T('Create') :T('Update') ">
+    <el-dialog v-model="formVisible" width="800" :title="!formData.id ? T('Create') : T('Update')">
       <el-form class="dialog-form" ref="form" :model="formData" label-width="120px">
-        <el-form-item :label="T('Owner')" prop="user_id" required>
+        <el-form-item v-if="isAdmin" :label="T('Owner')" prop="user_id" required>
           <el-select v-model="formData.user_id">
             <el-option
-                v-for="item in allUsers"
-                :key="item.id"
-                :label="item.username"
-                :value="item.id"
-            ></el-option>
+              v-for="item in allUsers"
+              :key="item.id"
+              :label="item.username"
+              :value="item.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item :label="T('Name')" prop="name" required>
-          <el-input v-model="formData.name"></el-input>
+          <el-input v-model="formData.name" />
         </el-form-item>
         <el-form-item>
           <el-button @click="formVisible = false">{{ T('Cancel') }}</el-button>
@@ -69,54 +71,58 @@
       </el-form>
     </el-dialog>
     <el-dialog v-model="rulesVisible" :title="T('ShareRules')" destroy-on-close top="5vh" width="80%">
-      <Rule :collection="clickRow" :is_my="0"></Rule>
+      <Rule :collection="clickRow" :is_my="isAdmin ? 0 : 1" />
     </el-dialog>
-
   </div>
 </template>
 
 <script setup>
-  import { T } from '@/utils/i18n'
-  import { ref } from 'vue'
-  import { useRepositories } from '@/views/address_book/collection'
-  import { onActivated, onMounted, watch } from 'vue'
-  import Rule from '@/views/address_book/rule.vue'
-  import { loadAllUsers } from '@/global'
+import { computed, onActivated, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { T } from '@/utils/i18n'
+import { useRepositories } from '@/views/address_book/collection'
+import Rule from '@/views/address_book/rule.vue'
+import { loadAllUsers } from '@/global'
 
-  const { allUsers, getAllUsers } = loadAllUsers()
+const props = defineProps({
+  scope: { type: String, default: '' },
+})
+const route = useRoute()
+const resolvedScope = computed(() => props.scope || route.meta?.scope || (route.path.startsWith('/my/') ? 'my' : 'admin'))
+const isAdmin = computed(() => resolvedScope.value === 'admin')
+
+const { allUsers, getAllUsers } = loadAllUsers()
+if (isAdmin.value) {
   getAllUsers()
-  const {
-    listRes,
-    listQuery,
-    getList,
-    handlerQuery,
-    del,
-    formVisible,
-    formData,
-    toEdit,
-    toAdd,
-    submit,
-  } = useRepositories('admin')
+}
 
-  listQuery.is_my = 0
+const {
+  listRes,
+  listQuery,
+  getList,
+  handlerQuery,
+  del,
+  formVisible,
+  formData,
+  toEdit,
+  toAdd,
+  submit,
+} = useRepositories(resolvedScope.value)
 
-  onMounted(getList)
-  onActivated(getList)
+listQuery.is_my = isAdmin.value ? 0 : 1
 
-  watch(() => listQuery.page, getList)
+onMounted(getList)
+onActivated(getList)
 
-  watch(() => listQuery.page_size, handlerQuery)
+watch(() => listQuery.page, getList)
+watch(() => listQuery.page_size, handlerQuery)
 
-  const clickRow = ref({})
-  const rulesVisible = ref(false)
-  const showRules = (row) => {
-    clickRow.value = row
-    rulesVisible.value = true
-    console.log('showRules')
-  }
-
+const clickRow = ref({})
+const rulesVisible = ref(false)
+const showRules = (row) => {
+  clickRow.value = row
+  rulesVisible.value = true
+}
 </script>
 
-<style scoped lang="scss">
-
-</style>
+<style scoped lang="scss"></style>

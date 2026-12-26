@@ -45,6 +45,7 @@ var rootCmd = &cobra.Command{
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		global.Logger.Info("API SERVER START")
+		service.StartLogRetention(90)
 		http.ApiInit()
 	},
 }
@@ -316,6 +317,7 @@ func schemaModels() []interface{} {
 		&model.ServerCmd{},
 		&model.DeviceGroup{},
 		&model.DeployToken{},
+		&model.AdminAudit{},
 	}
 }
 

@@ -25,6 +25,7 @@ type Service struct {
 	*LdapService
 	*AppService
 	*DeployTokenService
+	*AdminAuditService
 }
 
 type Dependencies struct {
