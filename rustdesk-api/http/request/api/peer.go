@@ -73,7 +73,8 @@ type TagColorForm struct {
 }
 
 type PeerInfoInHeartbeat struct {
-	Id   string `json:"id"`
-	Uuid string `json:"uuid"`
-	Ver  int    `json:"ver"`
+	Id    string  `json:"id"`
+	Uuid  string  `json:"uuid"`
+	Ver   int     `json:"ver"`
+	Conns []int32 `json:"conns"`
 }

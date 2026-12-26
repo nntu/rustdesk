@@ -1,4 +1,4 @@
-import { RouterView, createRouter, createWebHashHistory } from 'vue-router';
+import { createRouter, createWebHashHistory } from 'vue-router';
 
 const constantRoutes = [
   {
@@ -31,25 +31,35 @@ const constantRoutes = [
     hidden: true,
   },
 ];
+
 export const asyncRoutes = [
   {
-    path: '/my',
-    name: 'My',
+    path: '/',
+    name: 'Overview',
     redirect: '/',
-    meta: { title: 'My', icon: 'UserFilled' },
+    meta: { title: 'Overview', icon: 'DataBoard' },
     component: () => import('@/layout/index.vue'),
     children: [
       {
         path: '/',
+        name: 'Dashboard',
+        meta: { title: 'Dashboard', icon: 'DataBoard' },
+        component: () => import('@/views/index/index.vue'),
+      },
+    ],
+  },
+  {
+    path: '/my',
+    name: 'My',
+    redirect: '/my/info',
+    meta: { title: 'My', icon: 'UserFilled' },
+    component: () => import('@/layout/index.vue'),
+    children: [
+      {
+        path: '/my/info',
         name: 'MyInfo',
         meta: { title: 'Userinfo', icon: 'User' },
         component: () => import('@/views/my/info.vue'),
-      },
-      {
-        path: '/my/client_config',
-        name: 'MyClientConfig',
-        meta: { title: 'ClientConfig', icon: 'Cpu' },
-        component: () => import('@/views/my/client_config.vue'),
       },
       {
         path: '/my/peer',
@@ -64,177 +74,163 @@ export const asyncRoutes = [
         component: () => import('@/views/my/address_book/index.vue'),
       },
       {
-        path: '/my/ab_settings',
-        name: 'MyAbSettings',
-        meta: { title: 'MyAbSettings', icon: 'FolderOpened' },
-        component: RouterView,
-        children: [
-          {
-            path: '/my/address_book_collection',
-            name: 'MyAddressBookCollection',
-            meta: { title: 'AddressBookName', icon: 'Collection' },
-            component: () => import('@/views/my/address_book/collection.vue'),
-          },
-          {
-            path: '/my/tag',
-            name: 'MyTagList',
-            meta: { title: 'Tags', icon: 'CollectionTag' },
-            component: () => import('@/views/my/tag/index.vue'),
-          },
-        ],
+        path: '/my/address_book_collection',
+        name: 'MyAddressBookCollection',
+        meta: { title: 'AddressBookName', icon: 'Collection' },
+        component: () => import('@/views/my/address_book/collection.vue'),
       },
       {
-        path: '/my/logs',
-        name: 'MyLogs',
-        meta: { title: 'MyLogs', icon: 'Document' },
-        component: RouterView,
-        children: [
-          {
-            path: '/my/shareRecord',
-            name: 'MyShareRecordList',
-            meta: { title: 'ShareRecord', icon: 'Share' },
-            component: () => import('@/views/my/share_record/index.vue'),
-          },
-          {
-            path: '/my/loginLog',
-            name: 'MyLoginLog',
-            meta: { title: 'LoginLog', icon: 'Clock' },
-            component: () => import('@/views/my/login_log/index.vue'),
-          },
-        ],
+        path: '/my/tag',
+        name: 'MyTagList',
+        meta: { title: 'Tags', icon: 'CollectionTag' },
+        component: () => import('@/views/my/tag/index.vue'),
+      },
+      {
+        path: '/my/client_config',
+        name: 'MyClientConfig',
+        meta: { title: 'ClientConfig', icon: 'Cpu' },
+        component: () => import('@/views/my/client_config.vue'),
+      },
+      {
+        path: '/my/shareRecord',
+        name: 'MyShareRecordList',
+        meta: { title: 'ShareRecord', icon: 'Share' },
+        component: () => import('@/views/my/share_record/index.vue'),
+      },
+      {
+        path: '/my/loginLog',
+        name: 'MyLoginLog',
+        meta: { title: 'LoginLog', icon: 'Clock' },
+        component: () => import('@/views/my/login_log/index.vue'),
       },
     ],
   },
   {
     path: '/user',
     name: 'User',
-    redirect: '/user/index',
+    redirect: '/user/peer',
     meta: { title: 'System', icon: 'Setting' },
     component: () => import('@/layout/index.vue'),
     children: [
       {
-        path: '/user/devices_connections',
-        name: 'DevicesConnections',
-        meta: { title: 'DevicesConnections', icon: 'Platform' },
-        component: RouterView,
-        children: [
-          {
-            path: '/user/peer',
-            name: 'Peer',
-            meta: { title: 'PeerManage', icon: 'Monitor' },
-            component: () => import('@/views/peer/index.vue'),
-          },
-          {
-            path: '/user/deviceGroup',
-            name: 'DeviceGroup',
-            meta: { title: 'DeviceGroupManage', icon: 'FolderOpened' },
-            component: () => import('@/views/group/deviceGroupList.vue'),
-          },
-          {
-            path: '/user/auditConn',
-            name: 'AuditConn',
-            meta: { title: 'AuditConnLog', icon: 'Tickets' },
-            component: () => import('@/views/audit/connList.vue'),
-          },
-          {
-            path: '/user/auditFile',
-            name: 'AuditFile',
-            meta: { title: 'AuditFileLog', icon: 'Files' },
-            component: () => import('@/views/audit/fileList.vue'),
-          },
-          {
-            path: '/user/serverCmd',
-            name: 'ServerCmd',
-            meta: { title: 'ServerCmd', icon: 'Tools' },
-            component: () => import('@/views/rustdesk/control.vue'),
-          },
-        ],
+        path: '/user/peer',
+        name: 'Peer',
+        meta: { title: 'PeerManage', icon: 'Monitor' },
+        component: () => import('@/views/peer/index.vue'),
       },
       {
-        path: '/user/address_books',
-        name: 'AddressBooksSystem',
-        meta: { title: 'AddressBooksSystem', icon: 'Notebook' },
-        component: RouterView,
-        children: [
-          {
-            path: '/user/addressBook',
-            name: 'UserAddressBook',
-            meta: { title: 'AddressBookManage', icon: 'Notebook' },
-            component: () => import('@/views/address_book/index.vue'),
-          },
-          {
-            path: '/user/addressBookName',
-            name: 'UserAddressBookName',
-            meta: { title: 'AddressBookNameManage', icon: 'Collection' },
-            component: () => import('@/views/address_book/collection.vue'),
-          },
-          {
-            path: '/user/tag',
-            name: 'UserTag',
-            meta: { title: 'TagsManage', icon: 'CollectionTag' },
-            component: () => import('@/views/tag/index.vue'),
-          },
-          {
-            path: '/user/shareRecord',
-            name: 'ShareRecord',
-            meta: { title: 'ShareRecord', icon: 'Share' },
-            component: () => import('@/views/share_record/index.vue'),
-          },
-        ],
+        path: '/user/deviceGroup',
+        name: 'DeviceGroup',
+        meta: { title: 'DeviceGroupManage', icon: 'FolderOpened' },
+        component: () => import('@/views/group/deviceGroupList.vue'),
       },
       {
-        path: '/user/users_security',
-        name: 'UsersSecurity',
+        path: '/user/hub',
+        name: 'UserHub',
         meta: { title: 'UsersSecurity', icon: 'User' },
-        component: RouterView,
-        children: [
-          {
-            path: '/user/index',
-            name: 'UserList',
-            meta: { title: 'UserManage', icon: 'User' },
-            component: () => import('@/views/user/index.vue'),
-          },
-          {
-            path: '/user/add',
-            name: 'UserAdd',
-            meta: { title: 'UserAdd', hide: true },
-            component: () => import('@/views/user/edit.vue'),
-          },
-          {
-            path: '/user/edit/:id',
-            name: 'UserEdit',
-            meta: { title: 'UserEdit', hide: true },
-            component: () => import('@/views/user/edit.vue'),
-          },
-          {
-            path: '/user/group',
-            name: 'UserGroup',
-            meta: { title: 'GroupManage', icon: 'Grid' },
-            component: () => import('@/views/group/index.vue'),
-          },
-          {
-            path: '/user/loginLog',
-            name: 'LoginLog',
-            meta: { title: 'LoginLog', icon: 'Clock' },
-            component: () => import('@/views/login/log.vue'),
-          },
-          {
-            path: '/user/userToken',
-            name: 'UserToken',
-            meta: { title: 'UserToken', icon: 'Key' },
-            component: () => import('@/views/user/token.vue'),
-          },
-          {
-            path: '/user/oauth',
-            name: 'Oauth',
-            meta: { title: 'OauthManage', icon: 'Connection' },
-            component: () => import('@/views/oauth/index.vue'),
-          },
-        ],
+        component: () => import('@/views/user/hub.vue'),
+      },
+      {
+        path: '/user/address_book_hub',
+        name: 'AddressBookHub',
+        meta: { title: 'AddressBooksSystem', icon: 'Notebook' },
+        component: () => import('@/views/address_book/hub.vue'),
+      },
+      {
+        path: '/user/audit_hub',
+        name: 'AuditHub',
+        meta: { title: 'AuditLog', icon: 'Tickets' },
+        component: () => import('@/views/audit/hub.vue'),
+      },
+      {
+        path: '/user/loginLog',
+        name: 'LoginLog',
+        meta: { title: 'LoginLog', icon: 'Clock' },
+        component: () => import('@/views/login/log.vue'),
+      },
+      {
+        path: '/user/serverCmd',
+        name: 'ServerCmd',
+        meta: { title: 'ServerCmd', icon: 'Tools' },
+        component: () => import('@/views/rustdesk/control.vue'),
+      },
+      // Direct routes kept hidden from sidebar so existing links/bookmarks continue to work.
+      {
+        path: '/user/index',
+        name: 'UserList',
+        meta: { title: 'UserManage', hide: true },
+        component: () => import('@/views/user/index.vue'),
+      },
+      {
+        path: '/user/add',
+        name: 'UserAdd',
+        meta: { title: 'UserAdd', hide: true },
+        component: () => import('@/views/user/edit.vue'),
+      },
+      {
+        path: '/user/edit/:id',
+        name: 'UserEdit',
+        meta: { title: 'UserEdit', hide: true },
+        component: () => import('@/views/user/edit.vue'),
+      },
+      {
+        path: '/user/group',
+        name: 'UserGroup',
+        meta: { title: 'GroupManage', hide: true },
+        component: () => import('@/views/group/index.vue'),
+      },
+      {
+        path: '/user/addressBook',
+        name: 'UserAddressBook',
+        meta: { title: 'AddressBookManage', hide: true },
+        component: () => import('@/views/address_book/index.vue'),
+      },
+      {
+        path: '/user/addressBookName',
+        name: 'UserAddressBookName',
+        meta: { title: 'AddressBookNameManage', hide: true },
+        component: () => import('@/views/address_book/collection.vue'),
+      },
+      {
+        path: '/user/tag',
+        name: 'UserTag',
+        meta: { title: 'TagsManage', hide: true },
+        component: () => import('@/views/tag/index.vue'),
+      },
+      {
+        path: '/user/shareRecord',
+        name: 'ShareRecord',
+        meta: { title: 'ShareRecord', hide: true },
+        component: () => import('@/views/share_record/index.vue'),
+      },
+      {
+        path: '/user/auditConn',
+        name: 'AuditConn',
+        meta: { title: 'AuditConnLog', hide: true },
+        component: () => import('@/views/audit/connList.vue'),
+      },
+      {
+        path: '/user/auditFile',
+        name: 'AuditFile',
+        meta: { title: 'AuditFileLog', hide: true },
+        component: () => import('@/views/audit/fileList.vue'),
+      },
+      {
+        path: '/user/userToken',
+        name: 'UserToken',
+        meta: { title: 'UserToken', hide: true },
+        component: () => import('@/views/user/token.vue'),
+      },
+      {
+        path: '/user/oauth',
+        name: 'Oauth',
+        meta: { title: 'OauthManage', hide: true },
+        component: () => import('@/views/oauth/index.vue'),
       },
     ],
   },
 ];
+
 export const lastRoutes = [{ path: '/:catchAll(.*)', redirect: '/404', meta: { hide: true } }];
 
 export const router = createRouter({

@@ -96,6 +96,10 @@ func (i *Index) Heartbeat(c *gin.Context) {
 				hbCacheMu.Unlock()
 			}
 		}
+		if kicks := service.TakeKicks(info.Id, info.Conns); len(kicks) > 0 {
+			c.JSON(http.StatusOK, gin.H{"disconnect": kicks})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{})
 		return
 	}
@@ -119,6 +123,10 @@ func (i *Index) Heartbeat(c *gin.Context) {
 			lastDbUpdate: now,
 		}
 		hbCacheMu.Unlock()
+		if kicks := service.TakeKicks(info.Id, info.Conns); len(kicks) > 0 {
+			c.JSON(http.StatusOK, gin.H{"disconnect": kicks})
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{})
 }

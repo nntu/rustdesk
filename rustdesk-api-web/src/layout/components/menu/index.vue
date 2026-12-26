@@ -1,71 +1,99 @@
 <template>
   <el-menu
-          class="menus"
-          :collapse="isCollapse"
-          :default-active="activeIndex"
-          unique-opened
-          router
+    class="menus"
+    :collapse="isCollapse"
+    :default-active="activeIndex"
+    router
   >
-    <menu-item v-for="(route,index) in routes" :key="route.name" :route="route"></menu-item>
+    <template v-for="section in sections" :key="section.name">
+      <div v-if="!isCollapse && section.meta?.title" class="menu-section-title">
+        {{ T(section.meta.title) }}
+      </div>
+      <menu-item
+        v-for="child in visibleChildren(section)"
+        :key="child.name"
+        :route="child"
+      />
+    </template>
   </el-menu>
 </template>
 
 <script>
-  import { defineComponent, ref, onMounted, watch, computed } from 'vue'
-  import { useRouteStore } from '@/store/router'
-  import MenuItem from '@/layout/components/menu/item.vue'
-  import { useRoute } from 'vue-router'
-  import { useAppStore } from '@/store/app'
+import { computed, defineComponent } from 'vue';
+import { useRoute } from 'vue-router';
+import { useRouteStore } from '@/store/router';
+import { useAppStore } from '@/store/app';
+import { T } from '@/utils/i18n';
+import MenuItem from '@/layout/components/menu/item.vue';
 
-  export default defineComponent({
-    name: 'Menu',
-    created () {
-    },
-    components: { MenuItem },
-    setup () {
-      const routes = ref([])
-      const route = useRoute()
-      const app = useAppStore()
-      const isCollapse = computed(() => app.setting.sideIsCollapse)
-      const activeIndex = computed(() => route.name)
+export default defineComponent({
+  name: 'Menu',
+  components: { MenuItem },
+  setup() {
+    const route = useRoute();
+    const app = useAppStore();
+    const routeStore = useRouteStore();
 
-      routes.value = useRouteStore().routes
-      return {
-        routes,
-        activeIndex,
-        isCollapse,
-      }
-    },
+    const isCollapse = computed(() => app.setting.sideIsCollapse);
+    const activeIndex = computed(() => route.name);
+    const sections = computed(() =>
+      (routeStore.routes || []).filter((r) => visibleChildren(r).length > 0),
+    );
 
-  })
+    const visibleChildren = (section) =>
+      (section.children || []).filter((c) => !c.meta?.hide);
+
+    return {
+      sections,
+      visibleChildren,
+      activeIndex,
+      isCollapse,
+      T,
+    };
+  },
+});
 </script>
 
 <style lang="scss" scoped>
-  .menus {
-    min-height: 100dvh;
-    border-right: none;
-    padding: 10px 8px;
+.menus {
+  min-height: 100dvh;
+  border-right: none;
+  padding: 10px 8px 24px;
 
-    &:not(.el-menu--collapse) {
-      width: var(--sideBarWidth);
-    }
+  &:not(.el-menu--collapse) {
+    width: var(--sideBarWidth);
   }
+}
 
-  :deep(.el-menu-item),
-  :deep(.el-sub-menu__title) {
-    border-radius: 8px;
-    margin: 2px 0;
-    font-weight: 600;
-  }
+.menu-section-title {
+  padding: 12px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--el-text-color-secondary);
 
-  :deep(.el-menu-item.is-active) {
-    background: #eff6ff;
-    box-shadow: inset 3px 0 0 var(--primaryColor);
+  &:first-child {
+    padding-top: 4px;
   }
+}
 
-  :deep(.el-icon) {
-    font-size: 18px;
-  }
-</style>
-<style>
+:deep(.el-menu-item),
+:deep(.el-sub-menu__title) {
+  height: 38px;
+  line-height: 38px;
+  border-radius: 8px;
+  margin: 2px 0;
+  font-weight: 500;
+}
+
+:deep(.el-menu-item.is-active) {
+  background: #eff6ff;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--primaryColor);
+}
+
+:deep(.el-icon) {
+  font-size: 17px;
+}
 </style>

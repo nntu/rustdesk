@@ -292,10 +292,11 @@ func (ct *Peer) Kick(c *gin.Context) {
 	}
 	port := global.Config.Admin.IdServerPort - 1
 	res, err := service.AllService.SendCmd(port, "kick", f.Id)
+	service.KickPeer(f.Id)
+	service.AllService.ServerCmdService.InvalidateOnlinePeerCache()
 	if err != nil {
-		response.Fail(c, 101, err.Error())
+		response.Success(c, gin.H{"kicked": "", "heartbeat_queued": true, "hbbs_error": err.Error()})
 		return
 	}
-	service.AllService.ServerCmdService.InvalidateOnlinePeerCache()
-	response.Success(c, gin.H{"kicked": res})
+	response.Success(c, gin.H{"kicked": res, "heartbeat_queued": true})
 }

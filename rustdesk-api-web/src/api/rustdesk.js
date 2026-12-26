@@ -44,3 +44,9 @@ export function stats() {
     url: '/rustdesk/stats',
   });
 }
+
+export function dashboard() {
+  return request({
+    url: '/dashboard',
+  });
+}

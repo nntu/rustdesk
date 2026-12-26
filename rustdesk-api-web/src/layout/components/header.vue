@@ -7,15 +7,20 @@
     <img :src="setting.logo" alt="" class="logo">
     <div class="title">{{setting.title}}</div>
   </div>
+  <div class="live-pill" :title="`SSE: ${liveStatus}`">
+    <span class="live-dot" :class="`is-${liveStatus}`"></span>
+    <span class="live-text">{{ liveLabel }}</span>
+  </div>
   <Setting></Setting>
 </template>
 
 <script>
-  import { defineComponent, computed } from 'vue'
+  import { defineComponent, computed, onMounted, onUnmounted } from 'vue'
   import HeaderMenu from '@/layout/components/menu/index.vue'
   import Setting from '@/layout/components/setting/index.vue'
   import { useAppStore } from '@/store/app'
   import GTags from '@/layout/components/tags/index.vue'
+  import { liveStatus, retainLiveStream } from '@/utils/sse'
 
   export default defineComponent({
     name: 'LayerHeader',
@@ -29,9 +34,23 @@
       const expandOrFoldSlider = () => {
         appStore.sideCollapse()
       }
+      const liveLabel = computed(() => {
+        if (liveStatus.value === 'open') return 'Live'
+        if (liveStatus.value === 'closed') return 'Offline'
+        return 'Syncing'
+      })
+      let releaseLive = null
+      onMounted(() => {
+        releaseLive = retainLiveStream()
+      })
+      onUnmounted(() => {
+        releaseLive?.()
+      })
       return {
         setting,
         expandOrFoldSlider,
+        liveStatus,
+        liveLabel,
       }
     },
 
@@ -82,6 +101,34 @@
       height: 34px;
       border-radius: 9px;
       box-shadow: 0 8px 18px rgba(37, 99, 235, 0.18);
+    }
+  }
+
+  .live-pill {
+    margin-left: auto;
+    margin-right: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--el-border-color-lighter);
+    font-size: 12px;
+    color: var(--app-text-muted);
+    user-select: none;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #9ca3af;
+    &.is-open {
+      background: #10b981;
+    }
+    &.is-connecting,
+    &.is-reconnecting {
+      background: #f59e0b;
     }
   }
 

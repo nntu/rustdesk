@@ -669,5 +669,89 @@
   },
   "DownloadClient": {
     "One": "Download Official Client"
+  },
+  "Overview": {
+    "One": "Overview"
+  },
+  "Dashboard": {
+    "One": "Dashboard"
+  },
+  "DashboardGreeting": {
+    "One": "Welcome back, {name}"
+  },
+  "DashboardSubtitle": {
+    "One": "Devices, connections and server health over the last 24 hours"
+  },
+  "AutoRefreshOff": {
+    "One": "Auto-refresh off"
+  },
+  "OnlineDevices": {
+    "One": "Online Devices"
+  },
+  "TotalDevicesCount": {
+    "One": "{count} total devices"
+  },
+  "Connections24h": {
+    "One": "Connections (24h)"
+  },
+  "ActiveConnectionsCount": {
+    "One": "{count} active now"
+  },
+  "Logins24h": {
+    "One": "Logins (24h)"
+  },
+  "Last24Hours": {
+    "One": "Last 24 hours"
+  },
+  "Users": {
+    "One": "Users"
+  },
+  "AddressBooksCount": {
+    "One": "{count} address books"
+  },
+  "PersonalAddressBooks": {
+    "One": "Personal address books"
+  },
+  "ServerHealth": {
+    "One": "Server Health"
+  },
+  "PresenceSource": {
+    "One": "Presence source"
+  },
+  "QuickActions": {
+    "One": "Quick Actions"
+  },
+  "ActiveConnectionsTitle": {
+    "One": "Active Connections"
+  },
+  "NoActiveConnections": {
+    "One": "No active connections"
+  },
+  "RecentConnections": {
+    "One": "Recent Connections"
+  },
+  "ViewAll": {
+    "One": "View all"
+  },
+  "Details": {
+    "One": "Details"
+  },
+  "Source": {
+    "One": "Source"
+  },
+  "Target": {
+    "One": "Target"
+  },
+  "StartedAt": {
+    "One": "Started at"
+  },
+  "Time": {
+    "One": "Time"
+  },
+  "NoData": {
+    "One": "No data"
+  },
+  "AuditLog": {
+    "One": "Audit Logs"
   }
 }

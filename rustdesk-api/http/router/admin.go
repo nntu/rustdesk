@@ -26,6 +26,7 @@ func Init(g *gin.Engine) {
 	ConfigBind(adg)
 
 	adg.Use(middleware.BackendUserAuth())
+	adg.GET("/dashboard", (&admin.Dashboard{}).Overview)
 	//FileBind(adg)
 	UserBind(adg)
 	GroupBind(adg)

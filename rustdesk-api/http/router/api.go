@@ -29,7 +29,7 @@ func ApiInit(g *gin.Engine) {
 		frg.GET("/version", i.Version)
 		frg.GET("/deploy/powershell", i.DeployPowershell)
 
-		frg.POST("/heartbeat", i.Heartbeat)
+		frg.POST("/heartbeat", middleware.DeviceRateLimit(), i.Heartbeat)
 	}
 
 	{
@@ -58,8 +58,8 @@ func ApiInit(g *gin.Engine) {
 	{
 		pe := &api.Peer{}
 		//Submit system information
-		frg.POST("/sysinfo", pe.SysInfo)
-		frg.POST("/sysinfo_ver", pe.SysInfoVer)
+		frg.POST("/sysinfo", middleware.DeviceRateLimit(), pe.SysInfo)
+		frg.POST("/sysinfo_ver", middleware.DeviceRateLimit(), pe.SysInfoVer)
 	}
 
 	if global.Config.App.WebClient == 1 {
@@ -69,11 +69,11 @@ func ApiInit(g *gin.Engine) {
 	{
 		au := &api.Audit{}
 		//[method:POST] [uri:/api/audit/conn]
-		frg.POST("/audit/conn", au.AuditConn)
+		frg.POST("/audit/conn", middleware.DeviceRateLimit(), au.AuditConn)
 		//[method:POST] [uri:/api/audit/file]
-		frg.POST("/audit/file", au.AuditFile)
+		frg.POST("/audit/file", middleware.DeviceRateLimit(), au.AuditFile)
 		//[method:POST] [uri:/api/audit/alarm]
-		frg.POST("/audit/alarm", au.AuditAlarm)
+		frg.POST("/audit/alarm", middleware.DeviceRateLimit(), au.AuditAlarm)
 	}
 
 	deployRoutes := frg.Group("", middleware.RustOrDeployAuth())

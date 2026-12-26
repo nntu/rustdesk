@@ -669,5 +669,89 @@
   },
   "DownloadClient": {
     "One": "Tải Client chính thức"
+  },
+  "Overview": {
+    "One": "Tổng quan"
+  },
+  "Dashboard": {
+    "One": "Bảng điều khiển"
+  },
+  "DashboardGreeting": {
+    "One": "Xin chào, {name}"
+  },
+  "DashboardSubtitle": {
+    "One": "Tổng quan thiết bị, kết nối và trạng thái máy chủ trong 24 giờ qua"
+  },
+  "AutoRefreshOff": {
+    "One": "Tắt tự làm mới"
+  },
+  "OnlineDevices": {
+    "One": "Thiết bị trực tuyến"
+  },
+  "TotalDevicesCount": {
+    "One": "Tổng {count} thiết bị"
+  },
+  "Connections24h": {
+    "One": "Kết nối (24h)"
+  },
+  "ActiveConnectionsCount": {
+    "One": "{count} đang hoạt động"
+  },
+  "Logins24h": {
+    "One": "Đăng nhập (24h)"
+  },
+  "Last24Hours": {
+    "One": "Trong 24 giờ qua"
+  },
+  "Users": {
+    "One": "Người dùng"
+  },
+  "AddressBooksCount": {
+    "One": "{count} sổ địa chỉ"
+  },
+  "PersonalAddressBooks": {
+    "One": "Sổ địa chỉ cá nhân"
+  },
+  "ServerHealth": {
+    "One": "Trạng thái máy chủ"
+  },
+  "PresenceSource": {
+    "One": "Nguồn trạng thái"
+  },
+  "QuickActions": {
+    "One": "Truy cập nhanh"
+  },
+  "ActiveConnectionsTitle": {
+    "One": "Kết nối đang hoạt động"
+  },
+  "NoActiveConnections": {
+    "One": "Không có kết nối nào đang hoạt động"
+  },
+  "RecentConnections": {
+    "One": "Kết nối gần đây"
+  },
+  "ViewAll": {
+    "One": "Xem tất cả"
+  },
+  "Details": {
+    "One": "Chi tiết"
+  },
+  "Source": {
+    "One": "Nguồn"
+  },
+  "Target": {
+    "One": "Đích"
+  },
+  "StartedAt": {
+    "One": "Bắt đầu lúc"
+  },
+  "Time": {
+    "One": "Thời gian"
+  },
+  "NoData": {
+    "One": "Không có dữ liệu"
+  },
+  "AuditLog": {
+    "One": "Nhật ký kiểm tra"
   }
 }
